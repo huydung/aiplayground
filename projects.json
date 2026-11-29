@@ -30,6 +30,11 @@
     "description": "Buổi chia sẻ nghề nghiệp cho lớp 2: thích gì, giỏi gì, giúp được ai. Trình chiếu tương tác.",
     "hidden": false
   },
+  "piano-practice": {
+    "label": "Piano Practice Room",
+    "description": "Lead sheets and piano scores you can hear, loop by section, transpose and fix by hand. Add songs from a photo or PDF of the sheet music. Tap any chord to see it on the keys.",
+    "hidden": false
+  },
   "links": [
     {
       "label": "Leadership Skills Inventory",
