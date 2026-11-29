@@ -19,6 +19,7 @@ const ROOT = path.join(process.env.DATA_DIR || path.join(__dirname, '..', 'data'
 const SONGS = path.join(ROOT, 'songs');
 const AUTH = path.join(ROOT, 'auth.json');
 const SYNC = path.join(ROOT, 'sync.json'); // id -> {sha, pending}
+const SEEDED = path.join(ROOT, 'seeded.json'); // starter songs already copied once, so a removed one stays removed
 const SEED = path.join(__dirname, '..', 'piano-songs'); // bundled starter songs
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const big = express.json({ type: 'application/x-piano+json', limit: '40mb' }); // the app-wide parser stops at 100kb
@@ -68,7 +69,7 @@ const GH = () => process.env.GITHUB_TOKEN && process.env.PIANO_SONGS_REPO ? {
 async function gh(method, p, body) {
   const g = GH();
   const r = await fetch(`https://api.github.com/repos/${g.repo}/contents/${p}${method === 'GET' ? `?ref=${encodeURIComponent(g.branch)}` : ''}`, {
-    method, headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'hdi-piano', ...(body ? { 'content-type': 'application/json' } : {}) },
+    method, signal: AbortSignal.timeout(15000), headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'hdi-piano', ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body ? JSON.stringify({ ...body, branch: g.branch }) : undefined,
   });
   return { status: r.status, json: await r.json().catch(() => null) };
@@ -104,13 +105,19 @@ async function pushOne(id) {
 const push = id => queue(() => pushOne(id).catch(() => { sync[id] = { ...(sync[id] || {}), pending: true }; saveSync(); return 'pending'; }));
 
 async function boot() {
-  // starter songs bundled with the app, only where the volume has nothing yet
-  if (fs.existsSync(SEED)) for (const f of fs.readdirSync(SEED)) if (f.endsWith('.json') && !fs.existsSync(path.join(SONGS, f)) && !sync[f.slice(0, -5)]) fs.copyFileSync(path.join(SEED, f), path.join(SONGS, f));
+  // starter songs bundled with the app: each is copied once per volume
+  const seeded = readJSON(SEEDED, []);
+  if (fs.existsSync(SEED)) for (const f of fs.readdirSync(SEED)) {
+    if (!f.endsWith('.json') || seeded.includes(f)) continue;
+    if (!fs.existsSync(path.join(SONGS, f))) fs.copyFileSync(path.join(SEED, f), path.join(SONGS, f));
+    seeded.push(f); writeJSON(SEEDED, seeded);
+  }
   const g = GH(); if (!g) return;
   for (const id of Object.keys(sync)) if (sync[id].pending) await push(id); // local saves GitHub missed
   const r = await gh('GET', g.dir);
-  if (r.status !== 200 || !Array.isArray(r.json)) return;
-  for (const f of r.json) {
+  const list = r.status === 200 && Array.isArray(r.json) ? r.json : r.status === 404 ? [] : null; // 404: new repo, no songs folder yet
+  if (!list) return;
+  for (const f of list) {
     const id = f.name.replace(/\.json$/, '');
     if (!f.name.endsWith('.json') || !ID.test(id) || sync[id]?.pending || sync[id]?.sha === f.sha) continue;
     const one = await gh('GET', f.path);

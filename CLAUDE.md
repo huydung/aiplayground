@@ -29,6 +29,10 @@ Each tool gets its own SQLite file under `./data/<name>.sqlite` (or `DATA_DIR` e
 2. Add a card to `static/index.html` pointing to the tool's frontend.
 3. Put the frontend in `static/<name>/index.html` or as a standalone `static/<name>.html`.
 
+**Projects:** `projects/<name>/index.html` is served at `/projects/<name>/` and listed on the home page from `projects.json`. A project can have a backend in `tools/<name>.js`.
+
+**Piano Practice Room** (`projects/piano-practice/`, `tools/piano.js`): songs are JSON files under `DATA_DIR/piano/songs`, synced to a GitHub repo, with its own password (not JWT). See `docs/piano-practice/README.md` for setup, secrets and the song format.
+
 **Auth pattern (see `tools/poker.js`):**  
 JWT-based auth with bcrypt password hashing. `JWT_SECRET` must be set via env var in production. Tokens expire in 30 days. User state is stored as a JSON blob in a `user_data` table keyed by `user_id`.
 

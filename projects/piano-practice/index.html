@@ -16,6 +16,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#131312);--ink:light-dark(#16130f,#ecebe7);--mute:light-dark(#6b6660,#a29e98);--panel:light-dark(#f4f2ee,#1d1c1a);--line:light-dark(#e3dfd8,#302e2b);--acc:light-dark(#c8102e,#ff5a6d);--accS:light-dark(rgba(200,16,46,.08),rgba(255,90,109,.13));--accT:#fff;--wk:light-dark(#fff,#e8e6e1);--bk:light-dark(#1b1916,#050505)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:var(--dockH,150px)}
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -68,7 +69,6 @@ h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:18px 0 4px;font-weight
 .dock .wrap{padding-top:8px;padding-bottom:8px}
 #toast{font-size:14px;color:var(--acc);font-weight:600;min-height:0}
 #toast:empty{display:none}
-#kp[hidden]{display:none}
 .chinfo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;min-height:40px}
 .chinfo b{font-size:24px;color:var(--acc);line-height:1}
 .chinfo .nn{color:var(--mute)}
@@ -96,7 +96,6 @@ h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:18px 0 4px;font-weight
 .dots i.on:first-child{transform:scale(1.35)}
 /* modal */
 .modal{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px}
-.modal[hidden]{display:none}
 .sheet{background:var(--bg);border-radius:16px;max-width:620px;width:100%;max-height:92vh;overflow:auto;padding:22px}
 .sheet h2{margin:0 0 12px;font-size:26px;line-height:1.1}
 .drop{display:block;border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;cursor:pointer}
@@ -273,7 +272,8 @@ function voicing(name, low, inv = 0, maxTones = 4) {
 }
 
 /* ---------- song model ---------- */
-// internal: {id,title,composer,key,bpm,ts:[n,d],measures:[{notes:[{m,d,l,t}],chords:[{b,n}]}],sections:[{name,s,e}]}
+// internal: {id,title,composer,key,bpm,ts:[n,d],measures:[{notes:[{m,d,l,t}],chords:[{b,n}],ts?}],sections:[{name,s,e}]}
+// a measure's own ts is set only where it differs from the song's
 function pitchToMidi(p) {
   const m = String(p).trim().replace('♭','b').replace('♯','#').match(/^([A-Ga-g])([#bx]{0,2})(-?\d)$/);
   return m ? (+m[3] + 1) * 12 + NAT[m[1].toUpperCase()] + accN(m[2]) : null;
@@ -281,9 +281,10 @@ function pitchToMidi(p) {
 const barLen = ts => ts[0] * 4 / ts[1];
 function fromCompact(o) {
   if (!o || !Array.isArray(o.measures) || !o.measures.length) throw new Error(o && o.error ? String(o.error) : 'No measures found in the result.');
-  const ts = Array.isArray(o.time) && o.time.length === 2 && o.time.every(x => +x > 0) ? o.time.map(Number) : [4, 4];
-  const BL = barLen(ts);
+  const okTs = t => Array.isArray(t) && t.length === 2 && t.every(x => +x > 0);
+  const ts = okTs(o.time) ? o.time.map(Number) : [4, 4];
   const measures = o.measures.slice(0, 300).map((M, i) => {
+    const mts = okTs(M.time) && M.time.join() !== ts.join() ? M.time.map(Number) : null, BL = barLen(mts || ts);
     const tied = new Set((M.t || []).map(Number));
     const notes = (Array.isArray(M.n) ? M.n : []).filter(Array.isArray).map((x, j) => {
       const d = Math.min(16, Math.max(0.0625, Number(x[1]) || 1));
@@ -294,7 +295,7 @@ function fromCompact(o) {
     if (sum < BL - 0.01 && (i > 0 || !notes.length)) notes.push({m: null, d: BL - sum, l: '', t: false});
     const chords = (Array.isArray(M.c) ? M.c : []).filter(c => Array.isArray(c) && parseChord(c[1]))
       .map(c => ({b: Math.max(0, Number(c[0]) || 0), n: String(c[1]).trim()})).sort((a, b) => a.b - b.b);
-    return {notes, chords};
+    return mts ? {notes, chords, ts: mts} : {notes, chords};
   });
   const n = measures.length;
   const secs = a => (Array.isArray(a) ? a : []).map(s => ({name: String(s.name || 'Section').slice(0, 40), s: Math.max(0, (+s.start || 1) - 1), e: Math.min(n - 1, (+s.end || n) - 1)})).filter(s => s.e >= s.s);
@@ -309,14 +310,14 @@ function toCompact(s) {
   const K = keyCtx(s.key), sec = a => a.map(x => ({name: x.name, start: x.s + 1, end: x.e + 1}));
   return {id: s.id, title: s.title, composer: s.composer, key: s.key, bpm: s.bpm, time: s.ts,
     sections: sec(s.sections), custom: sec(s.custom || []),
-    measures: s.measures.map(M => ({n: M.notes.map(n => [n.m == null ? 'r' : (() => { const p = spell(n.m, K); return p.l + accStr(p.a) + p.o; })(), n.d, n.l || '']), c: M.chords.map(c => [c.b, c.n]), t: M.notes.map((n, j) => n.t ? j : -1).filter(j => j >= 0)}))};
+    measures: s.measures.map(M => ({n: M.notes.map(n => [n.m == null ? 'r' : (() => { const p = spell(n.m, K); return p.l + accStr(p.a) + p.o; })(), n.d, n.l || '']), c: M.chords.map(c => [c.b, c.n]), t: M.notes.map((n, j) => n.t ? j : -1).filter(j => j >= 0), ...(M.ts ? {time: M.ts} : {})}))};
 }
 function finalize(song) {
   if (!song.measures.some(M => M.chords.length)) harmonize(song);
   if (!song.sections.length) song.sections = autoSections(song);
   return song;
 }
-function measureLen(M, ts) { const s = M.notes.reduce((a, n) => a + n.d, 0); return s > 0 ? s : barLen(ts); }
+function measureLen(M, ts) { const s = M.notes.reduce((a, n) => a + n.d, 0); return s > 0 ? s : barLen(M.ts || ts); }
 
 // local fallback: pick the diatonic triad that fits the melody best, per half bar
 function harmonize(song) {
@@ -375,7 +376,7 @@ function fromMusicXML(txt) {
   const doc = new DOMParser().parseFromString(txt, 'application/xml');
   if (doc.querySelector('parsererror')) throw new Error('That file is not valid MusicXML.');
   const part = doc.querySelector('part'); if (!part) throw new Error('No part found in the MusicXML.');
-  let div = 1, fifths = 0, mode = 'major', ts = [4, 4], bpm = 0, keySet = false, tsSet = false;
+  let div = 1, fifths = 0, mode = 'major', ts = [4, 4], cur = ts, bpm = 0, keySet = false, tsSet = false;
   const KS = {major:'',minor:'m',augmented:'aug',diminished:'dim',dominant:'7','major-seventh':'maj7','minor-seventh':'m7','diminished-seventh':'dim7','half-diminished':'m7b5','major-sixth':'6','minor-sixth':'m6','suspended-fourth':'sus4','suspended-second':'sus2','dominant-ninth':'9','major-ninth':'maj9','minor-ninth':'m9',power:'5'};
   const measures = [];
   for (const meas of part.querySelectorAll(':scope > measure')) {
@@ -387,7 +388,7 @@ function fromMusicXML(txt) {
         const f = el.querySelector('key fifths');
         if (f && !keySet) { fifths = +f.textContent; mode = el.querySelector('key mode')?.textContent || 'major'; keySet = true; }
         const b = el.querySelector('time beats'), bt = el.querySelector('time beat-type');
-        if (b && bt && !tsSet) { ts = [parseInt(b.textContent) || 4, +bt.textContent || 4]; tsSet = true; }
+        if (b && bt) { cur = [parseInt(b.textContent) || 4, +bt.textContent || 4]; if (!tsSet) { ts = cur; tsSet = true; } }
       } else if (tag === 'direction' || tag === 'sound') {
         const s = tag === 'sound' ? el : el.querySelector('sound[tempo]');
         if (s && s.getAttribute('tempo') && !bpm) bpm = +s.getAttribute('tempo');
@@ -412,7 +413,8 @@ function fromMusicXML(txt) {
         pos += dur;
       }
     }
-    if (!M.notes.length) M.notes.push({m: null, d: barLen(ts), l: '', t: false});
+    if (!M.notes.length) M.notes.push({m: null, d: barLen(cur), l: '', t: false});
+    if (cur.join() !== ts.join()) M.ts = cur;
     measures.push(M);
   }
   const pc = mod12(fifths * 7);
@@ -722,13 +724,14 @@ function render() {
   const song = S.song, K = V.K, grand = S.view === 'grand', W = scoreEl.clientWidth || 360;
   // each bar needs room for its notes (and lyrics); fit as many bars per line as that allows
   const hasLyr = song.measures.some(M => M.notes.some(x => x.l));
-  const need = song.measures.map(M => Math.max(96, M.notes.reduce((a, x) => a + pieces(x.d).length, 0) * (hasLyr ? 34 : 26) + 28));
+  const tsAt = i => (song.measures[i].ts || song.ts).join('/'), tsShow = i => i === 0 || tsAt(i) !== tsAt(i - 1);
+  const need = song.measures.map((M, i) => Math.max(96, M.notes.reduce((a, x) => a + pieces(x.d).length, 0) * (hasLyr ? 34 : 26) + 28) + (i && tsShow(i) ? 30 : 0));
   const lineExtra = 34 + K.nAcc * 10 + 26;
   const mpl = Math.max(1, Math.min(4, Math.floor((W - 20 - lineExtra) / Math.max(...need))));
   const LW = Math.max(W, Math.max(...need) * mpl + lineExtra + 20), scale = W / LW;
   const n = song.measures.length, lines = [];
   for (let i = 0; i < n; i += mpl) lines.push([...Array(Math.min(mpl, n - i)).keys()].map(k => i + k));
-  const tsStr = song.ts.join('/'), ink = inkColor();
+  const ink = inkColor();
   // vertical layout per line from pitch extremes (5px per diatonic step)
   const step = m => (m * 7) / 12 * 5;
   let y = 6; const L = [];
@@ -766,11 +769,14 @@ function render() {
       const first = k === 0, w = need[i] * unit + (first ? extra : 0);
       const ts = new VF.Stave(x, ln.top - 40, w);
       let bs = null;
-      if (first) { ts.addClef('treble').addKeySignature(K.key); if (li === 0) ts.addTimeSignature(tsStr); }
+      const tsStr = tsAt(i), [nb, bv0] = tsStr.split('/').map(Number);
+      if (first) ts.addClef('treble').addKeySignature(K.key);
+      if (tsShow(i)) ts.addTimeSignature(tsStr);
       if (i === n - 1) ts.setEndBarType(VF.BarlineType.END);
       if (grand) {
         bs = new VF.Stave(x, ln.bTop - 40, w);
-        if (first) { bs.addClef('bass').addKeySignature(K.key); if (li === 0) bs.addTimeSignature(tsStr); }
+        if (first) bs.addClef('bass').addKeySignature(K.key);
+        if (tsShow(i)) bs.addTimeSignature(tsStr);
         if (i === n - 1) bs.setEndBarType(VF.BarlineType.END);
         const sx = Math.max(ts.getNoteStartX(), bs.getNoteStartX()); ts.setNoteStartX(sx); bs.setNoteStartX(sx);
       }
@@ -790,7 +796,7 @@ function render() {
         map.push({nn, sn: firstSn});
       });
       if (!tn.length) tn.push(mkNote(['b/4'], 'w', 0, 'treble', true));
-      const tv = new VF.Voice({num_beats: song.ts[0], beat_value: song.ts[1]}).setMode(VF.Voice.Mode.SOFT).addTickables(tn);
+      const tv = new VF.Voice({num_beats: nb, beat_value: bv0}).setMode(VF.Voice.Mode.SOFT).addTickables(tn);
       try { VF.Accidental.applyAccidentals([tv], K.key); } catch (e) {}
       let beams = [];
       try { beams = VF.Beam.generateBeams(tn.filter(s => !s.isRest()), {groups: VF.Beam.getDefaultBeamGroups(tsStr)}); } catch (e) {}
@@ -805,7 +811,7 @@ function render() {
           let prev = null;
           pieces(c.d).forEach(([, dur, dot]) => { const sn = mkNote(keys, dur, dot, 'bass', false); bn.push(sn); if (prev) ties.push([prev, sn, keys.length]); prev = sn; });
         });
-        bv = new VF.Voice({num_beats: song.ts[0], beat_value: song.ts[1]}).setMode(VF.Voice.Mode.SOFT).addTickables(bn);
+        bv = new VF.Voice({num_beats: nb, beat_value: bv0}).setMode(VF.Voice.Mode.SOFT).addTickables(bn);
         try { VF.Accidental.applyAccidentals([bv], K.key); } catch (e) {}
         voices.push(bv);
       }
@@ -1072,8 +1078,9 @@ addEventListener('keydown', e => {
 const snapOf = s => structuredClone({title: s.title, composer: s.composer, key: s.key, bpm: s.bpm, ts: s.ts, measures: s.measures, sections: s.sections, custom: s.custom || []});
 const fmtB = x => String(Math.round(x * 1000) / 1000);
 const barSum = i => S.song.measures[i].notes.reduce((a, n) => a + n.d, 0);
-const barOk = i => { const s = barSum(i), L = barLen(S.song.ts); return Math.abs(s - L) < 1e-6 || (i === 0 && s < L); };
-const barStatus = i => `<span class="bs${barOk(i) ? '' : ' bad'}">Bar ${i + 1}: ${fmtB(barSum(i))} of ${fmtB(barLen(S.song.ts))} beats</span>`;
+const barL = i => barLen(S.song.measures[i].ts || S.song.ts);
+const barOk = i => { const s = barSum(i), L = barL(i); return Math.abs(s - L) < 0.01 || (i === 0 && s < L); }; // 0.01: three 0.3333 triplets
+const barStatus = i => `<span class="bs${barOk(i) ? '' : ' bad'}">Bar ${i + 1}: ${fmtB(Math.round(barSum(i) * 100) / 100)} of ${fmtB(barL(i))} beats</span>`;
 const beatLabel = b => 'Beat ' + (Math.floor(b) + 1) + (b % 1 ? (Math.abs(b % 1 - 0.5) < 1e-6 ? '½' : '+' + fmtB(b % 1)) : '');
 function beatOptions(i, cur) {
   const len = V.lens[i], opts = [];
@@ -1160,6 +1167,7 @@ function openEditor() {
   } else if (s.t === 'bar') {
     h = `<div class="edh"><b>Bar ${s.i + 1}</b>${barStatus(s.i)}<button class="btn ico" data-a="bprev" aria-label="Previous bar">◀</button><button class="btn ico" data-a="bnext" aria-label="Next bar">▶</button></div>
     ${M.chords.map((c, k) => `<div class="edr"><span>Chord ${k + 1}</span><select data-ch="b" data-k="${k}" aria-label="Beat">${beatOptions(s.i, c.b)}</select><input data-ch="n" data-k="${k}" value="${esc(transposeChord(c.n, S.semis, K))}" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Chord symbol" style="width:7em"><button class="btn ico" data-a="crm" data-k="${k}" aria-label="Remove chord">×</button></div>`).join('') || '<p class="hint">No chord in this bar (the previous chord carries on).</p>'}
+    <div class="edr"><span>Time</span><select data-bts aria-label="Time signature of this bar">${['', '2/4', '3/4', '4/4', '6/8', '9/8', '12/8', '2/2'].map(t => `<option value="${t}"${(M.ts ? M.ts.join('/') : '') === t ? ' selected' : ''}>${t || 'Same as song (' + S.song.ts.join('/') + ')'}</option>`).join('')}</select></div>
     <p class="err" id="edChMsg"></p>
     <div class="edr"><button class="btn" data-a="cadd">+ Chord</button><button class="btn" data-a="bins">+ Empty bar after</button><button class="btn" data-a="bdup">Duplicate bar</button>${ms.length > 1 ? '<button class="btn" data-a="bdel">Delete bar</button>' : ''}${barOk(s.i) ? '' : '<button class="btn primary" data-a="fix">Fix bar length</button>'}</div>`;
   } else if (s.t === 'song') {
@@ -1180,7 +1188,7 @@ function chordFromInput(v) {
 }
 $('#edp').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
-  const s = S.edit.sel, ms = S.song.measures, M = ms[s.i], a = b.dataset.a, v = +b.dataset.v, L = barLen(S.song.ts);
+  const s = S.edit.sel, ms = S.song.measures, M = ms[s.i], a = b.dataset.a, v = +b.dataset.v, L = barL(s.i);
   const n = s.t === 'note' ? M.notes[s.j] : null;
   const hear = m => { audio(); tone(m + S.semis, AC.currentTime + 0.01, 0.45, 0.45); };
   if (a === 'prev' || a === 'next') {
@@ -1223,7 +1231,7 @@ $('#edp').addEventListener('click', e => {
     });
     return;
   }
-  if (a === 'bins') { change(() => { ms.splice(s.i + 1, 0, {notes: [{m: null, d: L, l: '', t: false}], chords: []}); shiftBars(s.i, 1); s.i++; }); return; }
+  if (a === 'bins') { change(() => { ms.splice(s.i + 1, 0, {notes: [{m: null, d: barLen(S.song.ts), l: '', t: false}], chords: []}); shiftBars(s.i, 1); s.i++; }); return; }
   if (a === 'bdup') { change(() => { ms.splice(s.i + 1, 0, structuredClone(M)); shiftBars(s.i, 1); s.i++; }); return; }
   if (a === 'bdel') { change(() => { ms.splice(s.i, 1); shiftBars(s.i, -1); s.i = Math.min(s.i, ms.length - 1); }); return; }
   if (a === 'resplit') { change(() => { S.song.sections = autoSections(S.song); }); toast('Sections re-split.'); return; }
@@ -1240,6 +1248,7 @@ $('#edp').addEventListener('change', e => {
     if (!nm) { $('#edChMsg').textContent = `“${t.value}” isn’t a chord symbol I know.`; return; }
     change(() => { c.n = nm; }); return;
   }
+  if (t.dataset.bts != null) { change(() => { if (t.value && t.value !== S.song.ts.join('/')) M.ts = t.value.split('/').map(Number); else delete M.ts; }); return; }
   const sd = t.dataset.sd; if (!sd) return;
   change(() => {
     if (sd === 'title') S.song.title = t.value.trim().slice(0, 80) || 'Untitled';
@@ -1267,13 +1276,14 @@ const FORMAT = `{"title":"…","composer":"…","key":"F","bpm":90,"time":[4,4],
    "c":[[0,"F"],[2,"Bb"]],
    "t":[]}
  ]}`;
-$('#fmt').textContent = FORMAT + '\n\nn = melody notes: [pitch or "r", length in quarter-note beats, lyric]\nc = chords: [beat offset in the bar, symbol]\nt = indexes of notes tied to the next note\nsections use 1-based bar numbers.';
+$('#fmt').textContent = FORMAT + '\n\nn = melody notes: [pitch or "r", length in quarter-note beats, lyric]\nc = chords: [beat offset in the bar, symbol]\nt = indexes of notes tied to the next note\ntime (optional) = this bar\'s time signature, when it differs from the song\'s\nsections use 1-based bar numbers.';
 const PROMPT = `You are a music transcription engine for a piano practice app. Return ONLY one JSON object, no prose, in this format:
 ${FORMAT}
 Rules:
 - "key": the key signature's key, minor keys end with "m" (e.g. "Dm").
 - "n" is the melody only (top line / right-hand melody), one entry per note: pitch in scientific notation (C4 = middle C; sharps "#", flats "b", spelled as on the page) or "r" for a rest; duration in quarter-note beats (eighth 0.5, dotted quarter 1.5, half 2, whole 4, triplet eighth 0.3333); optional lyric syllable from verse 1 (a split word keeps a trailing hyphen, e.g. "hol-").
 - Every bar's durations add up to the time signature (3/4 = 3, 6/8 = 3), except a pickup first bar.
+- If the time signature changes, add "time" to each bar that differs from the song's, e.g. {"n":[…],"c":[…],"time":[2,4]}.
 - "c": chord symbols with their beat offset in the bar (0 = downbeat). Plain symbols only: C, Cm, C7, Cmaj7, Cm7, Cdim, Caug, Csus4, C/E. If chord symbols are missing anywhere, write suitable ones (usually 1–2 per bar) so every bar has harmony.
 - Write repeats out once in performance order, first verse only: use the first ending, and when there is a distinct final ending, use it to close the piece. Keep it under 120 bars.
 - If something is hard to read, infer the most likely notes from context and complete the music.
