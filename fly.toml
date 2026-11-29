@@ -8,6 +8,10 @@ primary_region = 'sin'
 
 [build]
 
+[env]
+  # Piano Practice Room: where song files are committed (private repo). The token is a secret.
+  PIANO_SONGS_REPO = 'huydung/piano-songs'
+
 [processes]
   app = 'node server.js'
 
