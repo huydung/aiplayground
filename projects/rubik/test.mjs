@@ -21,6 +21,12 @@ for (let i = 0; i < N; i++) {
   for (const st of K.solveSteps(h)) { assert(st.stage >= stage); stage = st.stage; t = K.apply(t, st.moves); n += st.moves.length; ids[st.id] = (ids[st.id] || 0) + 1; }
   assert(K.isSolved(t)); total += n; max = Math.max(max, n);
 }
+// White cross: every lift is one of the five taught cases, adds a petal (sometimes a lucky second) and never loses one.
+{ const petals = s => [1, 3, 5, 7].filter(i => K.colorOf(s[i]) === K.D).length, hit = {};
+  for (let i = 0; i < 500; i++) for (let s = K.randomState(), st; K.stageOf(s) === 0 && (st = K.nextStep(s)).id !== 'petal-drop';) {
+    const q = K.apply(s, st.moves), core = st.moves.filter(m => !/^[yU]/.test(m)).join(' ');
+    assert.equal(core, K.PETALS.find(k => k.id === st.id).alg); assert(petals(q) > petals(s)); hit[st.id] = 1; s = q; }
+  assert.equal(Object.keys(hit).length, 5); }
 console.log('solved', N, 'avg moves', total / N, 'max', max, ids);
 for (let n = 0; n < 7; n++) for (let i = 0; i < 50; i++) assert.equal(K.stageOf(K.practiceState(n)), n);
 
