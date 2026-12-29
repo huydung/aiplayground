@@ -97,6 +97,7 @@ button.mv:hover:not(.on){background:#3a404c}.mv.on{background:#e5007d;color:#fff
 .finish{padding-block:60px;display:grid;gap:22px;justify-items:center;text-align:center}.bigtile{width:170px;height:170px;border-radius:34px;background:var(--c);box-shadow:0 0 0 14px var(--k);display:grid;place-items:center;margin:14px;animation:pop .5s cubic-bezier(.2,1.5,.4,1)}.bigtile .ico{width:38px;height:38px}
 @keyframes pop{from{transform:scale(.3) rotate(-30deg);opacity:0}}
 
+.sit{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin:4px 0;gap:8px}.sit .case{background:var(--sunk);padding:12px 8px}.sit .case svg{max-width:104px}.sit .alg{justify-content:center}.sit [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--k)}.opts.six .alg{display:flex;justify-content:center}.opts.six small{display:block;font-weight:600;font-size:14px;margin-top:4px}
 /* hands, trade-off */
 .how{display:flex;gap:12px;align-items:center;font-weight:400}.how>.hands{width:116px;flex:none}.how b{display:block;font-size:16px;line-height:1.35}.how small,.say small{font-size:14.5px;color:var(--muted);line-height:1.4;display:block;font-weight:400}
 .bighands svg{width:100%;max-width:430px;display:block;margin:auto}.hands text{font:700 12px "Be Vietnam Pro",sans-serif;fill:var(--k)}
@@ -162,6 +163,7 @@ button.mv:hover:not(.on){background:#3a404c}.mv.on{background:#e5007d;color:#fff
   body:has(.lfoot) .mainnav{display:none}.tile .iso{width:50%;top:8px}.tile{min-height:132px}
   .stage,.pad .stage{height:min(40vh,330px)}.lhead .seg{margin-left:0;width:100%}.lhead .seg button{flex:1}
   .pside{display:contents}.player{gap:12px}.player .stage{height:min(36vh,290px)}.player .say{order:1;min-height:0}.player .chips{order:2;max-height:88px}.player .pbar{order:3}.player .bar{order:4}.player .ptext{order:5}
+  .sit{grid-template-columns:repeat(2,minmax(0,1fr))}.sit:has(:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}.sit .case svg{max-width:84px}.t-which .stage{height:180px;min-height:0}.t-which .right{gap:8px}.t-which .say{order:1;font-size:15.5px;min-height:3.1em}.t-which .opts{order:2}.t-which .body{order:3}.t-which .opts.six{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.t-which .opts.six button{padding:8px 4px}
   .t-fingers .left{display:grid;grid-template-columns:1.25fr 1fr;align-items:center}.t-fingers .stage{height:150px;min-height:0}.t-beat .stage{height:180px;min-height:0}.t-beat .body,.t-fingers .body{order:9}.t-fingers .keys{grid-template-columns:repeat(6,minmax(0,1fr))}
   .how>.hands{width:92px}.ways3{display:grid;grid-template-columns:repeat(3,1fr);width:100%}.ways3 button{padding:6px 4px;font-size:13.5px}.ways{grid-template-columns:1fr}.way{min-height:130px;padding:20px}.stats.wide{grid-template-columns:repeat(2,1fr)}
   .rail{display:flex;overflow-x:auto;padding-bottom:4px}.rail li{flex:0 0 auto}.rail button{min-width:92px;min-height:44px}

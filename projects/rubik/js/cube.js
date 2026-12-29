@@ -210,23 +210,28 @@ function setup(s, ok, ys = YS, us = US) {
   }
   return best;
 }
-const whiteEdgeIds = EDGES.filter(e => e.some(i => colorOf(i) === D));
-const FACE_TURNS = [...'UFRLDB'].flatMap(f => [f, f + "'", f + '2']);
-
-// Shortest way to one more petal without losing any. Depth never exceeds 4.
-function petalMoves(s) {
-  const want = petals(s) + 1;
-  const go = (st, depth, last) => {
-    if (petals(st) >= want) return [];
-    if (!depth) return null;
-    for (const m of FACE_TURNS) {
-      if (m[0] === last) continue;
-      const rest = go(apply(st, [m]), depth - 1, m[0]);
-      if (rest) return [m, ...rest];
+// Lifting a white edge into the daisy. Hold the cube so its white sticker faces you (or it is under the front):
+// then only these five situations exist. spot = the place on top that the turn fills, so it must hold no petal.
+export const PETALS = [
+  { id: 'petal-right', at: E.FR[0], alg: 'R' }, { id: 'petal-left', at: E.FL[0], alg: "L'" },
+  { id: 'petal-top', at: E.UF[1], alg: 'F R' }, { id: 'petal-bottom', at: E.DF[1], alg: "F' R" }, { id: 'petal-under', at: E.DF[0], alg: 'F2' },
+];
+const SPOT = { R: E.UR[0], L: E.UL[0], F: E.UF[0] };
+/** U turns needed before move m so that it does not knock a petal out. */
+export const clearSpot = (s, m) => US.find(u => c(apply(s, u), SPOT[m[0]]) !== D);
+function lift(s) {
+  let best = null;
+  const down = Dedges.filter(e => home(s, e)).map(e => s[e[0]]); // already in the cross: leave them there
+  for (const y of YS) for (const k of PETALS) {
+    let q = apply(s, y); if (c(q, k.at) !== D || down.includes(q[k.at])) continue;
+    const piece = idsAt(q, EDGES.find(e => e.includes(k.at))), moves = y ? [y] : []; let clear = false;
+    for (const m of parse(k.alg)) {
+      const u = k.id === 'petal-top' && m === 'F' ? '' : clearSpot(q, m); // there the piece itself fills the spot
+      for (const x of [u, m]) if (x) { moves.push(x); q = apply(q, x); } if (u) clear = true;
     }
-    return null;
-  };
-  for (let d = 1; d < 6; d++) { const r = go(s, d, ''); if (r) return r; }
+    if (!best || moves.length < best.moves.length) best = { id: k.id, moves, piece, extra: { turned: !!y, clear } };
+  }
+  return best;
 }
 const idsAt = (s, slot) => slot.map(i => s[i]);
 
@@ -242,18 +247,7 @@ export function nextStep(s) {
     const down = Dedges.filter(e => home(s, e));
     // Daisy first, unless the only white edges missing from it are already home in the cross.
     if (petals(s) + down.length < 4) {
-      // Count finished cross edges as petals by hiding them: search on the rest.
-      const goalPieces = whiteEdgeIds.filter(ids => !down.some(e => idsAt(s, e).includes(ids[0])));
-      if (!down.length) {
-        const moves = petalMoves(s), after = apply(s, moves);
-        const got = Uedges.filter(e => c(after, e[0]) === D).map(e => idsAt(after, e)).find(ids => { const p = s.indexOf(ids.find(i => colorOf(i) === D)); return ((p / 9) | 0) !== U; });
-        const p = s.indexOf(got.find(i => colorOf(i) === D)), face = (p / 9) | 0, y = POS[p].p[1];
-        return step(face === D ? 'petal-down' : y === 0 ? 'petal-side' : 'petal-flip', moves, got);
-      }
-      // Some cross edges are home already: bring them up too. Simple, and keeps a single method.
-      const e = down[0], face = FACES[(e[1] / 9) | 0];
-      const u = US.find(u => { const t = apply(s, u); return c(t, E['U' + face][0]) !== D; }) ?? '';
-      return step('petal-lift', [u, face + '2'].filter(Boolean), idsAt(s, e), { goalPieces });
+      const r = lift(s); return step(r.id, r.moves, r.piece, r.extra);
     }
     const ready = t => c(t, E.UF[0]) === D && c(t, E.UF[1]) === c(t, 22);
     const mv = setup(s, ready), t = apply(s, mv);
