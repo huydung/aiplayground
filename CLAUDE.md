@@ -33,6 +33,8 @@ Each tool gets its own SQLite file under `./data/<name>.sqlite` (or `DATA_DIR` e
 
 **Piano Practice Room** (`projects/piano-practice/`, `tools/piano.js`): songs are JSON files under `DATA_DIR/piano/songs`, synced to a GitHub repo, with its own password (not JWT). See `docs/piano-practice/README.md` for setup, secrets and the song format.
 
+**Cube School** (`projects/rubik/`): Rubik's Cube course, static, no backend; progress is in the browser's localStorage. All text is written as `[English, Tiếng Việt]` pairs. Dated records and news live in `js/history.js` (update `AS_OF` with them). After changing `js/cube.js`, `js/scan.js` or `js/algs.js`, run `node projects/rubik/test.mjs`.
+
 **Auth pattern (see `tools/poker.js`):**  
 JWT-based auth with bcrypt password hashing. `JWT_SECRET` must be set via env var in production. Tokens expire in 30 days. User state is stored as a JSON blob in a `user_data` table keyed by `user_id`.
 
