@@ -35,6 +35,11 @@
     "description": "Lead sheets and piano scores you can hear, loop by section, transpose and fix by hand. Add songs from a photo or PDF of the sheet music. Tap any chord to see it on the keys.",
     "hidden": false
   },
+  "rubik": {
+    "label": "Cube School · Học Rubik",
+    "description": "Learn to solve the Rubik's Cube in nine short lessons, on screen or with a cube in your hands. Scan a scrambled cube with the camera for a step-by-step solution, time your solves, and explore 50 years of cube history. In English or Vietnamese.",
+    "hidden": false
+  },
   "links": [
     {
       "label": "Leadership Skills Inventory",
