@@ -1,7 +1,8 @@
 import * as K from './cube.js';
-import { S, save, t, $, $$, earn, confetti, chime, click, time, num, top, net, alg, Player, Pad, isSolved } from './ui.js';
+import { S, save, t, hold, drop, $, $$, earn, confetti, chime, click, time, num, top, net, alg, Player, Pad, isSolved } from './ui.js';
 import { OLL, PLL } from './algs.js';
 import { RECORDS } from './history.js';
+import { openWith } from './solve.js';
 
 let keyDown = null, keyUp = null, raf = 0;
 export const onKey = e => keyDown?.(e);
@@ -20,7 +21,7 @@ const val = s => (s.p === 'DNF' ? Infinity : s.t + (s.p === '+2' ? 2000 : 0));
 /** Average of the last n as in competition: drop the best and worst, mean the rest. */
 export const avg = (list, n) => { if (list.length < n) return null; const v = list.slice(-n).map(val).sort((a, b) => a - b).slice(1, -1); return v.at(-1) === Infinity ? Infinity : v.reduce((a, b) => a + b, 0) / v.length; };
 function timer(el) {
-  let scr = K.randomMoves(20), phase = 'idle', t0 = 0, insp = 0, holdAt = 0, pad = null, pen = '', first = true;
+  const m = hold('timer', () => ({ scr: K.randomMoves(20), phase: 'idle', t0: 0, insp: 0, pen: '', first: true, last: 0, pad: {} })); let holdAt = 0, pad = null;
   S.vtimer ??= false; S.inspect ??= true;
   el.innerHTML = `<div class="timerbar"><div class="seg"><button data-v="0" aria-pressed="${!S.vtimer}">${t('My real cube', 'Khối thật')}</button><button data-v="1" aria-pressed="${S.vtimer}">${t('On-screen cube', 'Khối trên màn hình')}</button></div><label class="chk" ${S.vtimer ? 'hidden' : ''}><input type="checkbox" ${S.inspect ? 'checked' : ''}> ${t('15 s inspection', '15 giây quan sát')}</label></div>
     <div class="scr"><div class="scrtext"></div><button class="btn small ghost">${t('New scramble', 'Xáo kiểu khác')}</button></div>
@@ -28,54 +29,55 @@ function timer(el) {
     <div class="timergrid"><section><h2>${t('Your times', 'Kết quả của bạn')}</h2><dl class="stats wide"></dl><div class="trend"></div><div class="solves"></div></section><section class="versus"></section></div>`;
   const dig = $('.digits', el), help = $('.clock p', el), clock = $('.clock', el);
   const idleText = () => S.vtimer ? t('The clock starts with your first turn.', 'Đồng hồ chạy khi bạn xoay lần đầu.') : S.inspect ? t('Scramble your cube first. Then press space or tap here to start looking.', 'Xáo khối trước. Rồi bấm phím cách hoặc chạm vào đây để bắt đầu quan sát.') : t('Scramble your cube. Hold space or hold here, let go to start.', 'Xáo khối. Giữ phím cách hoặc giữ ở đây, thả ra để bắt đầu.');
-  const set = p => { phase = p; clock.dataset.phase = p; document.body.classList.toggle('timing', p === 'run' && !S.vtimer); };
-  const scramble = () => { scr = K.randomMoves(20); drawScr(); };
-  const drawScr = () => {
-    $('.scrtext', el).innerHTML = `<span class="alg">${scr.map(m => `<b class="mv">${m}</b>`).join('')}</span><details><summary>${t('What it should look like', 'Khối sẽ trông thế này')}</summary>${net(K.colors(K.apply(K.SOLVED, scr)))}<p class="muted">${t('Start solved, yellow on top, green facing you.', 'Bắt đầu từ khối đã xong, vàng ở trên, xanh lá quay về phía bạn.')}</p></details>`;
-    if (pad) { pad.set(K.apply(K.SOLVED, scr)); pad.locked = false; first = true; }
+  const lookText = () => t('Look for the white edges. Hold, then let go to start.', 'Tìm các cạnh trắng. Giữ, rồi thả ra để bắt đầu.');
+  const set = p => { m.phase = p; clock.dataset.phase = p; document.body.classList.toggle('timing', p === 'run' && !S.vtimer); };
+  const scramble = () => { m.scr = K.randomMoves(20); drawScr(); };
+  const drawScr = again => {
+    $('.scrtext', el).innerHTML = `<span class="alg">${m.scr.map(m => `<b class="mv">${m}</b>`).join('')}</span><details><summary>${t('What it should look like', 'Khối sẽ trông thế này')}</summary>${net(K.colors(K.apply(K.SOLVED, m.scr)))}<p class="muted">${t('Start solved, yellow on top, green facing you.', 'Bắt đầu từ khối đã xong, vàng ở trên, xanh lá quay về phía bạn.')}</p></details>`;
+    if (pad && !again) { pad.set(K.apply(K.SOLVED, m.scr)); pad.locked = false; m.first = true; m.set = true; }
   };
   const tick = () => {
     if (!el.isConnected) return; raf = requestAnimationFrame(tick);
     const now = performance.now();
-    if (phase === 'run') dig.textContent = time(now - t0);
-    if (phase === 'inspect' || (phase === 'ready' && insp)) {
-      const left = 15 - (now - insp) / 1000; pen = left < -2 ? 'DNF' : left < 0 ? '+2' : ''; dig.textContent = left > 0 ? Math.ceil(left) : pen;
-      if (phase === 'ready' && now - holdAt > 300) clock.dataset.phase = 'go';
-    } else if (phase === 'ready' && now - holdAt > 300) clock.dataset.phase = 'go';
+    if (m.phase === 'run') dig.textContent = time(now - m.t0);
+    if (m.phase === 'inspect' || (m.phase === 'ready' && m.insp)) {
+      const left = 15 - (now - m.insp) / 1000; m.pen = left < -2 ? 'DNF' : left < 0 ? '+2' : ''; dig.textContent = left > 0 ? Math.ceil(left) : m.pen;
+      if (m.phase === 'ready' && now - holdAt > 300) clock.dataset.phase = 'go';
+    } else if (m.phase === 'ready' && now - holdAt > 300) clock.dataset.phase = 'go';
   };
-  const begin = () => { t0 = performance.now(); insp = 0; set('run'); help.textContent = S.vtimer ? '' : t('Tap or press any key to stop', 'Chạm hoặc bấm phím bất kỳ để dừng'); };
+  const begin = () => { m.t0 = performance.now(); m.insp = 0; set('run'); help.textContent = S.vtimer ? '' : t('Tap or press any key to stop', 'Chạm hoặc bấm phím bất kỳ để dừng'); };
   const end = () => {
-    const ms = Math.round(performance.now() - t0); set('idle'); dig.textContent = time(ms);
-    S.solves.push({ t: ms, p: pen, d: Date.now(), s: scr.join(' ') }); if (S.solves.length > 1000) S.solves.shift();
+    const ms = Math.round(performance.now() - m.t0); set('idle'); dig.textContent = time(m.last = ms);
+    S.solves.push({ t: ms, p: m.pen, d: Date.now(), s: m.scr.join(' ') }); if (S.solves.length > 1000) S.solves.shift();
     const v = val(S.solves.at(-1)), prev = Math.min(...S.solves.slice(0, -1).map(val));
-    pen = ''; earn(10, 'timed'); if (v < 60000) earn(0, 'sub60'); if (v < 22950) earn(0, 'minh');
+    m.pen = ''; earn(10, 'timed'); if (v < 60000) earn(0, 'sub60'); if (v < 22950) earn(0, 'minh');
     help.textContent = v < prev && S.solves.length > 1 ? t('New personal best!', 'Kỷ lục cá nhân mới!') : idleText(); if (v < prev) { confetti(); chime(); }
     scramble(); draw();
   };
   const down = () => {
     if (S.vtimer) return false;
-    if (phase === 'run') { end(); down.just = true; return true; }
-    if (phase === 'idle' && S.inspect) { insp = performance.now(); set('inspect'); down.just = true; help.textContent = t('Look for the white edges. Hold, then let go to start.', 'Tìm các cạnh trắng. Giữ, rồi thả ra để bắt đầu.'); return true; }
-    if (phase === 'idle' || phase === 'inspect') { holdAt = performance.now(); set('ready'); }
+    if (m.phase === 'run') { end(); down.just = true; return true; }
+    if (m.phase === 'idle' && S.inspect) { m.insp = performance.now(); set('inspect'); down.just = true; help.textContent = lookText(); return true; }
+    if (m.phase === 'idle' || m.phase === 'inspect') { holdAt = performance.now(); set('ready'); }
     return true;
   };
   const up = () => {
     if (S.vtimer) return; if (down.just) { down.just = false; return; }
-    if (phase !== 'ready') return;
-    if (performance.now() - holdAt > 300) begin(); else { set(insp ? 'inspect' : 'idle'); help.textContent = t('Hold a little longer, until it turns green.', 'Giữ lâu hơn một chút, đến khi chuyển xanh.'); }
+    if (m.phase !== 'ready') return;
+    if (performance.now() - holdAt > 300) begin(); else { set(m.insp ? 'inspect' : 'idle'); help.textContent = t('Hold a little longer, until it turns green.', 'Giữ lâu hơn một chút, đến khi chuyển xanh.'); }
   };
   clock.addEventListener('pointerdown', e => { e.preventDefault(); clock.setPointerCapture(e.pointerId); down(); }); clock.addEventListener('pointerup', up);
-  clock.addEventListener('pointercancel', () => { if (phase === 'ready') set(insp ? 'inspect' : 'idle'); });
+  clock.addEventListener('pointercancel', () => { if (m.phase === 'ready') set(m.insp ? 'inspect' : 'idle'); });
   keyDown = e => {
     if (S.vtimer) { if (pad.key(e)) e.preventDefault(); return; }
-    if (phase === 'run') { e.preventDefault(); if (!e.repeat) down(); return; }
+    if (m.phase === 'run') { e.preventDefault(); if (!e.repeat) down(); return; }
     if (e.key === ' ') { if (e.target.closest?.('button,a,summary,input')) e.target.blur(); e.preventDefault(); if (!e.repeat) down(); }
-    if (e.key === 'Escape') { insp = 0; pen = ''; set('idle'); dig.textContent = num(0); help.textContent = idleText(); }
+    if (e.key === 'Escape') { m.insp = 0; m.pen = ''; set('idle'); m.last = 0; dig.textContent = num(0); help.textContent = idleText(); }
   };
   keyUp = e => { if (S.vtimer) return; if (e.key === ' ' || down.just) { e.preventDefault(); up(); } };
-  $('.scr .btn', el).onclick = e => { e.target.blur(); if (phase !== 'run') scramble(); };
-  $('.chk input', el).onchange = e => { S.inspect = e.target.checked; save(); insp = 0; set('idle'); help.textContent = idleText(); e.target.blur(); };
-  $$('[data-v]', el).forEach(b => b.onclick = () => { S.vtimer = b.dataset.v === '1'; save(); practice(el.closest('main'), 'timer'); });
+  $('.scr .btn', el).onclick = e => { e.target.blur(); if (m.phase !== 'run') scramble(); };
+  $('.chk input', el).onchange = e => { S.inspect = e.target.checked; save(); m.insp = 0; set('idle'); help.textContent = idleText(); e.target.blur(); };
+  $$('[data-v]', el).forEach(b => b.onclick = () => { S.vtimer = b.dataset.v === '1'; save(); drop('timer'); practice(el.closest('main'), 'timer'); });
   const draw = () => {
     const l = S.solves, best = l.length ? Math.min(...l.map(val)) : null;
     $('.stats', el).innerHTML = [[t('Best', 'Nhanh nhất'), time(best)], [t('Average of 5', 'Trung bình 5'), time(avg(l, 5))], [t('Average of 12', 'Trung bình 12'), time(avg(l, 12))], [t('Solves', 'Số lượt'), l.length]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
@@ -89,9 +91,10 @@ function timer(el) {
   };
   if (S.vtimer) {
     clock.classList.add('mini');
-    pad = new Pad($('.vcube', el), { slices: true, onMove: (m, s, undone) => { if (first && !undone && !'xyz'.includes(m[0])) { first = false; begin(); } if (phase === 'run' && isSolved(s)) { pad.locked = true; end(); } } });
+    pad = new Pad($('.vcube', el), { slices: true, save: m.pad, onMove: (mv, s, undone) => { if (m.first && !undone && !'xyz'.includes(mv[0])) { m.first = false; begin(); } if (m.phase === 'run' && isSolved(s)) { pad.locked = true; end(); } } });
   }
-  drawScr(); draw(); set('idle'); help.textContent = idleText(); raf = requestAnimationFrame(tick);
+  drawScr(!!m.set); draw(); set(m.phase === 'ready' ? (m.insp ? 'inspect' : 'idle') : m.phase); dig.textContent = m.last ? time(m.last) : num(0);
+  help.textContent = m.phase === 'inspect' ? lookText() : m.phase === 'run' ? '' : idleText(); raf = requestAnimationFrame(tick);
 }
 function trend(v) {
   v = v.filter(x => x < Infinity); if (v.length < 3) return '';
@@ -109,30 +112,33 @@ function formulas(el) {
   el.innerHTML = `<header class="phead"><h1>${t('Sixteen formulas, far fewer turns', 'Mười sáu công thức, bớt nhiều bước xoay')}</h1><p>${t('They replace lessons 6 to 9. Learn one a day. Turn the top so your cube matches the picture (seen from above), then go.', 'Dùng thay cho bài 6 đến bài 9. Mỗi ngày học một công thức. Xoay tầng trên cho khối giống hình (nhìn từ trên xuống), rồi làm.')}</p>
     <p class="row">${due.length ? `<button class="btn primary drill">${t(`Review ${due.length} due today`, `Ôn ${due.length} công thức hôm nay`)}</button>` : ''}<span class="muted">${t(`${known} of 16 sticking`, `Đã nhớ ${known}/16`)}</span></p></header><div class="open"></div>
     ${group(t('First: make the top yellow', 'Trước hết: làm mặt trên vàng hết'), t('One for the cross, one for the corners.', 'Một công thức cho chữ thập, một cho các góc.'), OLL)}${group(t('Then: put the top pieces in order', 'Sau đó: xếp đúng vị trí các viên tầng trên'), t('One for the corners, one for the edges.', 'Một công thức cho góc, một cho cạnh.'), PLL)}`;
-  const box = $('.open', el);
-  const open = (a, quiz, rest = []) => {
-    const s = caseState(a);
+  const m = hold('formulas'), box = $('.open', el); // m.open: [id, quiz, ids still to review], m.shown: answer visible
+  const open = (a, quiz, rest = [], again) => {
+    const s = caseState(a); if (!again) { m.open = [a.id, quiz, rest.map(x => x.id)]; m.shown = false; m.p = {}; }
     if (quiz) {
       box.innerHTML = `<div class="flash"><h2>${t(a.name)}</h2><div class="split"><div class="left">${pic(a)}</div><div class="right"><p>${t('Do it on your cube or say it in your head. Then check.', 'Làm trên khối của bạn hoặc đọc thầm. Rồi kiểm tra.')}</p><button class="btn primary">${t('Show the answer', 'Xem đáp án')}</button></div></div></div>`;
-      $('.btn', box).onclick = () => { $('.right', box).innerHTML = `${alg(a.alg)}<p class="row"><button class="btn primary" data-g="1">${t('I had it', 'Tôi nhớ đúng')}</button><button class="btn ghost" data-g="0">${t('Not yet', 'Chưa nhớ')}</button></p>`; $$('[data-g]', box).forEach(b => b.onclick = () => { const q = S.algs[a.id], n = b.dataset.g === '1' ? Math.min(5, q.box + 1) : 0; S.algs[a.id] = { box: n, due: Date.now() + DAYS[n] * 864e5 }; earn(5); rest.length ? open(rest[0], true, rest.slice(1)) : formulas(el); }); };
+      const answer = () => { m.shown = true; $('.right', box).innerHTML = `${alg(a.alg)}<p class="row"><button class="btn primary" data-g="1">${t('I had it', 'Tôi nhớ đúng')}</button><button class="btn ghost" data-g="0">${t('Not yet', 'Chưa nhớ')}</button></p>`; $$('[data-g]', box).forEach(b => b.onclick = () => { const q = S.algs[a.id], n = b.dataset.g === '1' ? Math.min(5, q.box + 1) : 0; S.algs[a.id] = { box: n, due: Date.now() + DAYS[n] * 864e5 }; earn(5); if (rest.length) open(rest[0], true, rest.slice(1)); else { m.open = null; formulas(el); } }); };
+      $('.btn', box).onclick = answer; if (m.shown) answer();
     } else {
       box.innerHTML = `<div class="flash"><h2>${t(a.name)}</h2><div class="holder"></div><p class="row">${S.algs[a.id] ? '' : `<button class="btn primary add">${t('Add to my reviews', 'Thêm vào phần ôn')}</button>`}<button class="btn ghost shut">${t('Close', 'Đóng')}</button></p></div>`;
-      const p = new Player($('.holder', box), { state: s, steps: [{ moves: K.parse(a.alg), text: t('Go slowly and find a finger for every turn. Speed comes by itself.', 'Làm chậm và tìm ngón tay cho từng bước. Tốc độ sẽ tự đến.') }] }); keyDown = e => p.key(e) && e.preventDefault();
-      if ($('.add', box)) $('.add', box).onclick = () => { S.algs[a.id] = { box: 1, due: Date.now() + 864e5 }; earn(5); formulas(el); }; $('.shut', box).onclick = () => { box.innerHTML = ''; keyDown = null; };
+      const p = new Player($('.holder', box), { state: s, steps: [{ moves: K.parse(a.alg), text: t('Go slowly and find a finger for every turn. Speed comes by itself.', 'Làm chậm và tìm ngón tay cho từng bước. Tốc độ sẽ tự đến.') }], save: m.p }); keyDown = e => p.key(e) && e.preventDefault();
+      if ($('.add', box)) $('.add', box).onclick = () => { S.algs[a.id] = { box: 1, due: Date.now() + 864e5 }; m.open = null; earn(5); formulas(el); }; $('.shut', box).onclick = () => { m.open = null; box.innerHTML = ''; keyDown = null; };
     }
-    box.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    if (!again) box.scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
   $$('.case', el).forEach(b => b.onclick = () => open(all.find(a => a.id === b.dataset.id)));
   if (due.length) $('.drill', el).onclick = () => open(due[0], true, due.slice(1));
+  const find = id => all.find(a => a.id === id); if (m.open) open(find(m.open[0]), m.open[1], m.open[2].map(find), true);
 }
 
 function play(el) {
   el.innerHTML = `<div class="split playbox"><div class="left"></div><div class="right"><h1>${t('Just play', 'Cứ chơi thôi')}</h1><p>${t('Middle slices turn too. Drag a sticker, or use the keyboard: R L U D F B, hold Shift for the reverse.', 'Các lát giữa cũng xoay được. Kéo miếng dán, hoặc dùng bàn phím: R L U D F B, giữ Shift để xoay ngược.')}</p><p class="row"><button class="btn primary" data-a="mix">${t('Scramble', 'Xáo')}</button><button class="btn ghost" data-a="reset">${t('Reset', 'Về ban đầu')}</button><button class="btn ghost" data-a="help">${t('Solve from here', 'Giải từ đây')}</button></p><label class="field">${t('Or type a sequence', 'Hoặc gõ một chuỗi')}<input type="text" placeholder="R U R' U'" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p class="say" aria-live="polite"></p></div></div>`;
-  let mixed = false;
-  const pad = new Pad($('.left', el), { slices: true, onMove: (m, s) => { $('.say', el).textContent = `${pad.hist.length} ${t('turns', 'bước')}`; if (mixed && isSolved(s)) { mixed = false; confetti(); chime(); earn(20); } } });
-  $('[data-a=mix]', el).onclick = async () => { pad.hist = []; for (const m of K.randomMoves(20)) await pad.view.move(m, 90); mixed = true; };
-  $('[data-a=reset]', el).onclick = () => { mixed = false; pad.set(K.SOLVED); };
-  $('[data-a=help]', el).onclick = () => { const s = pad.state; stop(); import('./solve.js').then(m => m.result(el.closest('main'), s)); };
+  const m = hold('play'), count = () => { $('.say', el).textContent = pad.hist.length ? `${pad.hist.length} ${t('turns', 'bước')}` : ''; };
+  const pad = new Pad($('.left', el), { slices: true, save: m, onMove: (mv, s) => { count(); if (m.mixed && isSolved(s)) { m.mixed = false; confetti(); chime(); earn(20); } } });
+  $('[data-a=mix]', el).onclick = async () => { pad.hist = m.hist = []; for (const x of K.randomMoves(20)) await pad.view.move(x, 90); m.mixed = true; count(); };
+  $('[data-a=reset]', el).onclick = () => { m.mixed = false; pad.set(K.SOLVED); count(); };
+  $('[data-a=help]', el).onclick = () => openWith(pad.state);
+  $('input', el).value = m.typed || ''; $('input', el).oninput = e => { m.typed = e.target.value; };
   $('input', el).onkeydown = async e => { e.stopPropagation(); if (e.key !== 'Enter') return; for (const m of K.parse(e.target.value.replace(/[’‘]/g, "'"))) { if (!await pad.view.move(m, 220)) return; pad.done(m); } };
-  keyDown = e => { if (e.target.tagName !== 'INPUT' && pad.key(e)) e.preventDefault(); };
+  count(); keyDown = e => { if (e.target.tagName !== 'INPUT' && pad.key(e)) e.preventDefault(); };
 }

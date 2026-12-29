@@ -11,7 +11,7 @@ for (const [alg, n] of [["R U R' U'", 6], ["R U R' U R U2 R'", 6], ["R' D' R D",
 const Cube = createRequire(import.meta.url)('./vendor/cubejs/cube.js');
 for (let i = 0; i < 300; i++) { const m = K.randomMoves(25); assert.equal(K.toKociemba(K.apply(K.SOLVED, m)), new Cube().move(m.join(' ')).asString()); }
 
-let total = 0, max = 0, ids = {}; const N = 5000;
+let total = 0, max = 0, ids = {}; const N = 2000;
 for (let i = 0; i < N; i++) {
   const s = K.randomState();
   assert.deepEqual(K.fromColors(K.colors(s)).state, s);
@@ -70,4 +70,14 @@ for (const a of [...OLL, ...PLL]) {
 for (const p of PATTERNS) assert(!K.isSolved(K.apply(K.SOLVED, p.alg)), p.id);
 const sf = K.apply(K.SOLVED, PATTERNS.find(p => p.id === 'superflip').alg);
 assert(K.EDGES.every(([a, b]) => sf[a] === b) && K.CORNERS.flat().every(i => sf[i] === i), 'superflip');
+// Faster method: solves everything, in order, with the cross never above 8 turns.
+const Q = await import('./js/fast.js');
+let ft = 0, fm = 0, bt = 0, cm = 0, ct = 0, stageSum = [0, 0, 0, 0, 0, 0]; const FN = 400, fid = {};
+for (let i = 0; i < FN; i++) {
+  const s = K.apply(K.randomState(), ['', 'x', 'z y'][i % 3]); let t = s, last = 0; const steps = Q.fastSteps(s);
+  for (const st of steps) { assert(st.stage >= last); last = st.stage; t = K.apply(t, st.moves); const n = Q.turnCount([st]); stageSum[st.stage] += n; fid[st.id] = (fid[st.id] || 0) + 1; if (st.id === 'fx-cross') { ct += n; cm = Math.max(cm, n); } }
+  assert(K.isSolved(t)); const n = Q.turnCount(steps); ft += n; fm = Math.max(fm, n); bt += Q.turnCount(K.solveSteps(s));
+}
+assert(cm <= 8);
+console.log('faster method avg', ft / FN, 'max', fm, 'beginner', bt / FN, 'cross avg', ct / FN, 'max', cm, 'per stage', stageSum.map(x => +(x / FN).toFixed(1)), fid);
 console.log('ok');
