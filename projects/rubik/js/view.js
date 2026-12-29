@@ -36,7 +36,7 @@ export class CubeView {
   constructor(el, opts = {}) {
     this.el = el; this.opts = opts; this.state = opts.state || SOLVED;
     this.focus = null; this.glow = null; this.dirty = true; this.queue = Promise.resolve(); this.gen = 0; this.spin = 0;
-    this.cam = { ...REST }; this.explodeBy = 0;
+    this.cam = opts.save ? (opts.save.cam ||= { ...REST }) : { ...REST }; this.explodeBy = 0; // a saved camera survives a language switch
     shared();
     try { this.gl = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
     catch (e) { el.innerHTML = '<p class="nogl">WebGL is off in this browser, so the 3D cube cannot show. / Trình duyệt này chưa bật WebGL nên không hiện được khối 3D.</p>'; this.dead = true; return; }

@@ -1,5 +1,6 @@
 // Shared pieces: language, saved progress, small pictures, the step player and the practice cube.
 import { CubeView, HEX } from './view.js';
+import { how } from './hands.js';
 import { SOLVED, apply, parse, colorOf, turns, withTurns, invertMove, isSolved, POS } from './cube.js';
 
 // ---------- saved state (this browser only) ----------
@@ -8,6 +9,10 @@ const fresh = () => ({ lang: (navigator.language || '').startsWith('vi') ? 'vi' 
 export const S = (() => { try { return { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return fresh(); } })();
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private mode: progress lasts for this visit */ } };
 export const resetAll = () => { const { lang, sound, symbols } = S; for (const k in S) delete S[k]; Object.assign(S, fresh(), { lang, sound, symbols }); save(); };
+// Where the learner is on this page. A language switch redraws everything from here, so nothing is lost; leaving the page clears it.
+const kept = new Map();
+export const hold = (key, init = () => ({})) => { if (!kept.has(key)) kept.set(key, init()); return kept.get(key); };
+export const drop = (prefix = '') => { for (const k of [...kept.keys()]) if (k.startsWith(prefix)) kept.delete(k); };
 /** Pick the current language from an [en, vi] pair. */
 export const t = (en, vi) => (Array.isArray(en) ? en[S.lang === 'vi' ? 1 : 0] : S.lang === 'vi' ? vi : en);
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -16,13 +21,13 @@ export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 export const num = (x, d = 2) => x.toLocaleString(S.lang === 'vi' ? 'vi-VN' : 'en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 export const time = ms => { if (ms == null) return '–'; if (ms === Infinity) return 'DNF'; const cs = Math.round(ms / 10), m = Math.floor(cs / 6000), s = (cs % 6000) / 100; return m ? `${m}:${num(s).padStart(5, '0')}` : num(s); };
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-export const today = dayKey;
 
 // ---------- rewards ----------
 export const BADGES = {
   first: ['First sticker', 'Miếng dán đầu tiên', 'Finish any lesson', 'Hoàn thành một bài học bất kỳ'],
   layer: ['Ground floor', 'Tầng trệt', 'Finish the white layer', 'Xong tầng trắng'],
-  solver: ['Cube solver', 'Người giải Rubik', 'Finish all nine lessons', 'Hoàn thành cả chín bài'],
+  solver: ['Cube solver', 'Người giải Rubik', 'Finish the first nine lessons', 'Hoàn thành chín bài đầu'],
+  speed: ['Second side', 'Mặt thứ hai', 'Finish the nine speed lessons', 'Hoàn thành chín bài tăng tốc'],
   perfect: ['No peeking', 'Không nhìn gợi ý', 'Three stars on a lesson', 'Đạt ba sao một bài'],
   scan: ['Sharp eye', 'Mắt tinh', 'Read in your own cube', 'Nhập khối Rubik của chính bạn'],
   timed: ['On the clock', 'Bấm giờ', 'Record a timed solve', 'Ghi lại một lượt giải có tính giờ'],
@@ -117,29 +122,31 @@ export const viewOpts = o => ({ symbols: () => S.symbols, ...o });
 // ---------- player: step through a solution ----------
 /** steps: [{ moves, text, title, pieces }]. Shows one move at a time with an arrow for what comes next. */
 export class Player {
-  constructor(el, { state, steps, focus = null, labels = false, onEnd, onStep, big = false }) {
+  constructor(el, { state, steps, focus = null, labels = false, onEnd, onStep, big = false, save = {} }) {
+    this.save = save; save.k ??= 0; save.speed ??= 3;
     this.steps = steps.filter(s => s.moves.length); this.flat = this.steps.flatMap((s, si) => s.moves.map(m => ({ m, si })));
     this.states = [state]; this.flat.forEach(({ m }) => this.states.push(apply(this.states.at(-1), [m])));
-    this.k = 0; this.onEnd = onEnd; this.onStep = onStep; this.focusFor = typeof focus === 'function' ? focus : () => focus;
+    this.k = Math.min(save.k, this.flat.length); this.onEnd = onEnd; this.onStep = onStep; this.focusFor = typeof focus === 'function' ? focus : () => focus;
     el.innerHTML = `<div class="player ${big ? 'big' : ''}"><div class="stage"></div><div class="pside"><div class="ptext" aria-live="polite"></div><div class="chips"></div><p class="say"></p>
       <div class="pbar"><button class="ib" data-a="first" aria-label="${t('Back to start', 'Về đầu')}">${ICON.first}</button><button class="ib" data-a="prev" aria-label="${t('Previous move', 'Bước trước')}">${ICON.prev}</button>
       <button class="ib play" data-a="play"></button><button class="btn next" data-a="next">${t('Next move', 'Bước tiếp')} ${ICON.next}</button>
-      <label class="speed">${t('Speed', 'Tốc độ')}<input type="range" min="1" max="5" value="3"></label></div><div class="bar"><i></i></div></div></div>`;
+      <label class="speed">${t('Speed', 'Tốc độ')}<input type="range" min="1" max="5" value="${save.speed}"></label></div><div class="bar"><i></i></div></div></div>`;
     this.el = $('.player', el);
-    this.view = new CubeView($('.stage', el), viewOpts({ state, labels, onTurn: () => click() }));
+    this.view = new CubeView($('.stage', el), viewOpts({ state: this.states[this.k], labels, save, onTurn: () => click() }));
+    $('.speed input', el).oninput = e => { save.speed = +e.target.value; };
     this.el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k) { this.stop(); this.jump(this.base + +b.dataset.k + 1); } else this[b.dataset.a](); });
     this.draw();
   }
   get ms() { return [0, 1100, 700, 430, 260, 130][$('.speed input', this.el).value]; }
   draw() {
-    const end = this.k >= this.flat.length, si = this.flat[Math.min(this.k, this.flat.length - 1)]?.si ?? 0, st = this.steps[si];
+    this.save.k = this.k; const end = this.k >= this.flat.length, si = this.flat[Math.min(this.k, this.flat.length - 1)]?.si ?? 0, st = this.steps[si];
     if (!st) return;
     this.base = this.flat.findIndex(f => f.si === si);
     if (this.si !== si) { this.si = si; $('.ptext', this.el).innerHTML = `${st.title ? `<h3>${st.title}</h3>` : ''}${st.text ? `<p>${st.text}</p>` : ''}`; this.onStep?.(si); this.view.setFocus(this.focusFor(st)); }
     this.view.setGlow(end ? null : st.pieces);
     const cs = $('.chips', this.el); cs.innerHTML = chips(st.moves, end ? 99 : this.k - this.base);
     const on = $('.on', cs); if (on) cs.scrollTop = on.offsetTop - cs.offsetTop - 40;
-    $('.say', this.el).textContent = end ? t('Done. Go back to the start to see it again.', 'Xong. Về đầu để xem lại.') : say(this.flat[this.k].m);
+    $('.say', this.el).innerHTML = end ? t('Done. Go back to the start to see it again.', 'Xong. Về đầu để xem lại.') : how(this.flat[this.k].m, say(this.flat[this.k].m));
     $('.play', this.el).innerHTML = this.playing ? ICON.pause : ICON.next; $('.play', this.el).setAttribute('aria-label', this.playing ? t('Pause', 'Tạm dừng') : t('Play all', 'Tự chạy'));
     $('.next', this.el).disabled = end; $('[data-a=prev]', this.el).disabled = !this.k;
     $('.bar i', this.el).style.width = `${this.k / this.flat.length * 100}%`;
@@ -170,12 +177,13 @@ export class Player {
 // ---------- practice cube: turn it yourself ----------
 /** onMove(move, state) after each of the learner's turns. */
 export class Pad {
-  constructor(el, { state = SOLVED, onMove, focus = null, labels = false, slices = false, rotate = true, pad = true, onTap }) {
+  constructor(el, { state = SOLVED, onMove, focus = null, labels = false, slices = false, rotate = true, pad = true, onTap, save = {} }) {
+    this.save = save; state = save.state || state;
     const keys = ['U', 'R', 'F', 'D', 'L', 'B'];
     el.innerHTML = `<div class="pad"><div class="stage"></div><div class="padtools"><button class="ib" data-a="undo" title="${t('Undo', 'Hoàn tác')}" aria-label="${t('Undo', 'Hoàn tác')}">${ICON.undo}</button><button class="ib" data-a="peek">${t('See the back', 'Xem mặt sau')}</button>${rotate ? `<button class="ib" data-m="y" title="${esc(say('y'))}" aria-label="${esc(say('y'))}">${ICON.left} y</button><button class="ib" data-m="y'" title="${esc(say("y'"))}" aria-label="${esc(say("y'"))}">y' ${ICON.right}</button>` : ''}</div>
       ${pad ? `<div class="keys">${keys.map(k => `<button class="mv" data-m="${k}" aria-label="${esc(say(k))}">${k}</button>`).join('')}${keys.map(k => `<button class="mv" data-m="${k}'" aria-label="${esc(say(k + "'"))}">${k}'</button>`).join('')}</div>` : ''}</div>`;
-    this.el = $('.pad', el); this.onMove = onMove; this.hist = []; this.locked = false;
-    this.view = new CubeView($('.stage', el), viewOpts({ state, labels, slices, drag: true, onTap, onTurn: () => click(), onMove: m => this.done(m) }));
+    this.el = $('.pad', el); this.onMove = onMove; this.hist = save.hist ||= []; this.locked = false;
+    this.view = new CubeView($('.stage', el), viewOpts({ state, labels, slices, save, drag: true, onTap, onTurn: () => { save.state = this.view.state; click(); }, onMove: m => this.done(m) }));
     this.view.setFocus(focus);
     this.el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.m) this.do(b.dataset.m); else if (b.dataset.a === 'undo') this.undo(); else { this.back = !this.back; this.back ? this.view.peek() : this.view.home(); b.textContent = this.back ? t('See the front', 'Xem mặt trước') : t('See the back', 'Xem mặt sau'); } });
   }
@@ -183,7 +191,7 @@ export class Pad {
   async do(m) { if (!this.locked && await this.view.move(m, 210)) this.done(m); }
   done(m) { this.hist.push(m); this.onMove?.(m, this.state); }
   async undo(n = 1) { for (; n > 0 && this.hist.length; n--) { const m = invertMove(this.hist.pop()); if (await this.view.move(m, 160)) this.onMove?.(m, this.state, true); } }
-  set(state, focus) { this.hist = []; this.view.setState(state); if (focus !== undefined) this.view.setFocus(focus); }
+  set(state, focus) { this.hist = this.save.hist = []; this.save.state = state; this.view.setState(state); if (focus !== undefined) this.view.setFocus(focus); }
   key(e) {
     const k = e.key.toUpperCase();
     if ('RLUDFB'.includes(k) && k.length === 1 && !e.ctrlKey && !e.metaKey) this.do(k + (e.shiftKey ? "'" : ''));
