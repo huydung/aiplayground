@@ -40,6 +40,11 @@
     "description": "Learn to solve the Rubik's Cube in nine short lessons, on screen or with a cube in your hands. Scan a scrambled cube with the camera for a step-by-step solution, time your solves, and explore 50 years of cube history. In English or Vietnamese.",
     "hidden": false
   },
+  "poker-game-design": {
+    "label": "10 bài học Game Design từ một ván Poker",
+    "description": "Slide tương tác bằng tiếng Việt: luật No Limit Hold'em, 10 bài học game design có ví dụ và phần chơi thử, cùng checklist cho dự án game hoặc gamification.",
+    "hidden": false
+  },
   "links": [
     {
       "label": "Leadership Skills Inventory",
