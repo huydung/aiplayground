@@ -5,6 +5,11 @@ assert.equal(new Set(ALL.map(nameOf)).size,169,'every starting hand has a spirit
 const root=path.join(path.dirname(fileURLToPath(import.meta.url)),'../..'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'river-')),PORT=4177,B=`http://localhost:${PORT}/api/`;
 let srv;const up=async()=>{srv=spawn('node',['server.js'],{cwd:root,env:{...process.env,PORT,DATA_DIR:dir,GITHUB_TOKEN:'',RIVER_BACKUP_REPO:''},stdio:'ignore'});for(let i=0;i<50;i++){try{await fetch(B+'river/status');return}catch{await new Promise(r=>setTimeout(r,100))}}};
 const J=(u,m,b,h)=>fetch(B+u,{method:m,headers:{'content-type':'application/json',...h},body:b&&JSON.stringify(b)}).then(async r=>({s:r.status,b:await r.json()}));
+// opening tips: size of each range as in the guide, and hands saved with rule 2 keep the old meter
+globalThis.Rules=(await import('./rules.js')).default;
+{const{strength:S}=await import('./strength.js'),{ALL}=await import('./hands.js'),L=await import('./land.js'),c=k=>[{rank:k[0],suit:'a'},{rank:k[1],suit:k[2]=='s'?'a':'b'}];
+const pct=p=>+(ALL.reduce((a,k)=>a+(S(...c(k),p)[1]?k[2]=='s'?4:k[2]?12:6:0),0)/13.26).toFixed(1);assert.deepEqual(['UTG','MP','CO','BTN','SB','BB'].map(pct),[12.1,16,24.9,40.9,47.8,24.9]);
+const fold=(k,position,rule)=>L.seedsOf({card1:c(k)[0],card2:c(k)[1],position,rule,result:'skip',isVPIP:false});assert.deepEqual([fold('32s','BTN',2),fold('32s','BTN',3),fold('55','UTG',3),fold('55','MP',3)],[1,3,3,1])}
 try{await up();
 assert.equal((await J('river/status','GET')).b.set,false);assert.equal((await J('river/setup','POST',{password:'abc'})).s,400);
 const {b:{token}}=await J('river/setup','POST',{password:'secret1'}),t={'x-river-token':token};

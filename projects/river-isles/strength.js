@@ -1,5 +1,25 @@
-// Opening tip, the same scoring as Poker God's hand strength meter.
-export function strength(card1, card2, position, stack, preflopBet) {
+// Opening tip. Ranges read cell by cell from Upswing Poker's "Preflop Guide: Raising First In" (nine seats):
+// https://upswingpoker.com/wp-content/uploads/2018/02/Preflop-Guide-for-RFI-v21-1.pdf
+// Each line adds to the ones above it, so a hand's line is also how early it can be opened.
+const ADD={
+UTG:'AA KK QQ JJ TT 99 88 77 AKs AQs AJs ATs A5s KQs KJs KTs QJs QTs JTs J9s T9s 98s AKo AQo',
+UTG2:'A9s A8s A4s K9s Q9s AJo',
+LJ:'66 55 A7s A6s A3s A2s T8s 87s 76s KQo',
+HJ:'44 97s 65s ATo KJo QJo',
+CO:'33 22 K8s Q8s J8s 86s 54s KTo QTo JTo',
+BTN:'K7s K6s K5s K4s K3s Q7s Q6s Q5s J7s J6s T7s T6s 96s 85s 75s 64s 43s A9o A8o A7o A6o A5o A4o A3o A2o K9o Q9o J9o T9o',
+SB:'K2s Q4s 95s 84s 74s 63s 53s 32s K8o Q8o J8o T8o 98o'};
+const ORDER=Object.keys(ADD),FROM={};ORDER.forEach((p,i)=>ADD[p].split(' ').forEach(k=>FROM[k]=i));
+// Our seats, matched to the guide by players left to act at a table of seven: our UTG is its UTG+2, our MP its lojack.
+// ponytail: one MP range (the tighter seat) whatever the table size; use the seat count if he wants it exact.
+// The big blind never opens. A normal live raise is worth defending with about a quarter of hands, which is the cutoff's list.
+const SEAT={UTG:'UTG2',MP:'LJ',CO:'CO',BTN:'BTN',SB:'SB',BB:'CO'},TOP=new Set(['AA','KK','QQ','JJ','AKs','AKo']),LV='AKQJT98765432';
+export function strength(c1,c2,position){const[a,b]=[c1,c2].sort((x,y)=>LV.indexOf(x.rank)-LV.indexOf(y.rank)),k=a.rank+b.rank+(a.rank==b.rank?'':a.suit==b.suit?'s':'o'),f=FROM[k];
+if(!(f<=ORDER.indexOf(SEAT[position]||'LJ')))return['Fold',0];
+return TOP.has(k)?['Monster',5]:f==0?['Premium',4]:f<=2?['Strong',3]:f<=4?['Playable',2]:['Speculative',1]}
+
+// Poker God's old hand strength meter. Only for hands saved with rule 2, so lands grown with it never change.
+export function oldStrength(card1, card2, position, stack, preflopBet) {
 const RV = {'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'T':10,'J':11,'Q':12,'K':13,'A':14};
           const r1 = RV[card1.rank]||0, r2 = RV[card2.rank]||0;
           const hi = Math.max(r1,r2), lo = Math.min(r1,r2);
