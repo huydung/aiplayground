@@ -1,6 +1,6 @@
 // The 3D side: tonight's land, a finished land, or a whole month of lands.
 import {T,setSeason,ell,em,rr,seed,U,glow,world3} from './lib.js';
-import * as I from './isle.js';import * as L from './land.js';
+import * as I from './isle.js';import {sizeOf} from './strength.js';import * as L from './land.js';
 import {kind} from './hands.js';import {skyFor,MOODS} from './palette.js';
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const N=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
@@ -39,7 +39,7 @@ function month(list,hold){const k=JSON.stringify(list.map(s=>[s.id,s.pnl,s.mood,
 queue=list.map((s,i)=>()=>{const g=L.land(s.hands,{season:Rules.seasonOf(s.pnl),pnl:s.pnl,lite:1});g.position.set(P[i][0]-mx,0,P[i][1]-mz);g.userData.sid=s.id;W.add(g);if(s.mood&&!['calm','tired'].includes(s.mood)){seed(i+9);const w=I.localWx(MOODS[s.mood][1],5,.3);w.position.copy(g.position);w.userData.step(4.1);W.add(w)}if(!calm)g.userData.pop=performance.now()})}
 // one spirit alone on its spot, for the hand chart
 let oneSig='';function one(key,sad){if(mode!='one'){mode='one';if(brd)brd.g.visible=false;Z.visible=X.visible=flies.visible=W.visible=false;O.visible=true;queue=[];[...W.children].forEach(drop);wkey='';Object.assign(V.d.shadow.camera,{left:-4,right:4,top:4,bottom:-4});V.d.shadow.camera.updateProjectionMatrix();V.time(.2);home('one');cam()}
-const k=key+(sad?'-':'+');if(k==oneSig)return;oneSig=k;const old=O.children[0];if(old){fx=fx.filter(f=>f.o!=old);drop(old)}const t=L.spot({k:'grown',key,sad},0);t.position.set(0,0,0);O.add(t);O.rotation.y=0;if(!calm)t.userData.pop=performance.now();need_()}
+const k=key+(sad?'-':'+');if(k==oneSig)return;oneSig=k;const old=O.children[0];if(old){fx=fx.filter(f=>f.o!=old);drop(old)}const t=L.spot({k:'grown',key,sad,size:sizeOf(key)},0);t.position.set(0,0,0);O.add(t);O.rotation.y=0;if(!calm)t.userData.pop=performance.now();need_()}
 // ---- touch: every awake spirit reacts, the strongest hands in three ways
 const ray=new T.Raycaster(),SAY={strong:[['bow','bows to you'],['bloom','bursts into bloom'],['leap','leaps with joy']],myth:[['magic','works its magic'],['leap','leaps into the air']],mid:[['hop','gives a little hop'],['sway','sways happily'],['bloom','puffs itself up']],deco:[['sway','sways gently'],['hop','gives a tiny jump']]};
 function touch(e){const b=V.r.domElement.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),V.c);
