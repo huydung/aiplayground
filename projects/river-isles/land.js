@@ -1,7 +1,7 @@
 // One session = one six-sided land: a campfire and 36 spots. 10 seeds on one spot wake a spirit.
 import {noSnow,T,R,seed,rr,mat,em,mesh,at,glow,cloud,cap,ell,ball,cyl,cone,box,hexa,bake,setSeason,pine,tree,tube,mix,flat} from './lib.js';
 import * as I from './isle.js';
-import {ALL,kind} from './hands.js';import {strength} from './strength.js';
+import {ALL,kind} from './hands.js';import {strength,oldStrength} from './strength.js';
 const {G,blossom}=I.toys,H3=Math.sqrt(3);
 export const xy=(q,r)=>[H3*(q+r/2),1.5*r];
 export const CELLS=[];for(let q=-3;q<=3;q++)for(let r=-3;r<=3;r++)if(Math.abs(q+r)<=3&&(q||r)){const[x,z]=xy(q,r);CELLS.push({q,r,x,z,d:Math.hypot(x,z),ring:Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))})}
@@ -14,7 +14,8 @@ export const keyOf=h=>{if(!h.card1||!h.card2)return null;let a=h.card1,b=h.card2
 const RANK={myth:3,strong:2,mid:1,deco:0};export const best=s=>[...s].sort((a,b)=>RANK[kind(b)]-RANK[kind(a)])[0]??null;
 // Seeds: folding a bad hand before the flop gives 3, any other fold or an OK play gives 1, and 10 wake a spirit.
 // Hands without `rule` are from before this: then 3 hands woke a spirit, so each counts as a third and old lands stay as they were.
-export const NEED=10,RULE=2,badHand=h=>!!(h.card1&&h.card2)&&!strength(h.card1,h.card2,h.position,200,0)[1];
+// Rule 2 judged a bad hand with the old meter; rule 3 uses the opening guide in strength.js.
+export const NEED=10,RULE=3,badHand=h=>!!(h.card1&&h.card2)&&!(h.rule==2?oldStrength(h.card1,h.card2,h.position,200,0):strength(h.card1,h.card2,h.position))[1];
 export const seedsOf=h=>!isSeed(h)?0:!h.rule?NEED/3:!Rules.isPlayed(h)&&badHand(h)?3:1;
 const patch=(seeds,pts,n)=>({k:'seeds',seeds,pts,sum:Math.round(pts.reduce((a,x)=>a+x,0)),n});
 export function nightOf(hands){const c=CELLS.map(()=>({k:'meadow'})),at={};hands.forEach((h,n)=>{const key=keyOf(h),ok=i=>Number.isInteger(i)&&i>=0&&i<36;let cell=h.cell;
