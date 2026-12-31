@@ -48,3 +48,4 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:6px 5px;t
 input[type=range]{accent-color:var(--violet);padding:0;border:0;background:none}
 .num{font:700 30px "Baloo 2",sans-serif}
 .g7 button{font-size:clamp(13px,4vw,16px)}.g7 button:last-child{font-size:13px}.g4 button{font-size:15px}
+.g4 .suit{font-size:28px;line-height:1;min-height:52px}.suit.r{color:#c8324f}.suit.b{color:#3d4a8c}

@@ -9,7 +9,7 @@ const RESULTS=[['fair-win','Fair win'],['lucky-win','Lucky win'],['fair-lost','F
 const TOKENS=[['fold','Good fold','🛡️'],['call','Good call','💎'],['value','Max value','👑'],['bluff','Good bluff','🎭'],['other','Other','🎉']];
 const r10=r=>r=='T'?'10':r,signed=n=>(n>0?'+':'')+n,num=v=>parseFloat(v)||0,count=(n,w)=>n+' '+w+(n==1?'':'s');
 const label=k=>k?r10(k[0])+' '+r10(k[1])+(k[2]=='s'?' suited':k[2]=='o'?' offsuit':''):'Cards not noted';
-const S={scr:'land',r:[],suited:false,peek:0,say:null,last:null,modal:null,tab:'hands',month:null,sid:null,replay:null,street:'preflop',draft:null};
+const S={scr:'land',cards:[],rank:null,peek:0,say:null,last:null,modal:null,tab:'hands',month:null,sid:null,replay:null,street:'preflop',draft:null};
 const D=()=>Sync.data(),hands=()=>D().pt2_hands||[],sessions=()=>D().pt2_sessions||[],disc=()=>Array.isArray(D().pt2_disc)?D().pt2_disc:[];
 const ri=()=>({n:6,seat:2,players:[],...(D().ri||{})});
 // my distance from the button: 0 BTN, 1 SB, 2 BB, then UTG, MP…, CO
@@ -21,7 +21,7 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');cl
 // ---- pieces
 const pill=()=>{const s=Sync.status();return s.problem=='signin'?`<button class="pill bad" data-a="signin">Sign in to save</button>`:s.problem=='refused'?`<span class="pill bad">Server refused ${s.n}. Kept on this phone</span>`:s.problem?`<span class="pill warn">Offline${s.n?`, ${s.n} kept on this phone`:''}</span>`:s.n?`<span class="pill warn">Saving ${s.n}</span>`:`<span class="pill">Saved</span>`};
 const cardB=(c,a,cls='',hide)=>!c?`<button class="pc none ${cls}" ${a} aria-label="Add card">+</button>`:hide?`<button class="pc hid ${cls}" ${a} aria-label="Hidden card, tap to look">?</button>`:`<button class="pc ${'♥♦'.includes(c.suit)?'r':'b'} ${cls}" ${a}>${r10(c.rank)}<br>${c.suit}</button>`;
-const quickCards=()=>{if(S.r.length<2)return[null,null];const mk=(r,i)=>({rank:r,suit:SUITS[i][0],suitName:SUITS[i][1]});return[mk(S.r[0],0),mk(S.r[1],S.suited&&S.r[0]!=S.r[1]?0:1)]};
+const quickCards=()=>S.cards.length==2?S.cards:[null,null],half=()=>S.cards.length==1||!!S.rank;
 const handLine=h=>`${label(L.keyOf(h))}`;
 const resName=h=>({'fair-win':'Fair win','lucky-win':'Lucky win',won:'Fair win','fair-lost':'Fair loss',lost:'Fair loss','bad-beat':'Bad beat',fold:'Folded',skip:'Folded before the flop'}[h.result]||'Folded before the flop');
 const nav=on=>`<div class="g ${on=='land'?'g4':'g3'}">${[['land','Tonight'],['world','My isles'],['more','More']].map(([k,t])=>`<button data-a="go" data-v="${k}" class="${k==on?'on':''}">${t}</button>`).join('')}${on=='land'?`<button data-a="end" ${hands().length?'':'disabled'}>End</button>`:''}</div>`;
@@ -33,14 +33,14 @@ ${choose?`<div class="pickbar"><h2>Three seeds. Who wakes up?</h2><div class="g 
 <section class="panel side" aria-label="Next hand"><div class="row between"><h1>Hand ${hs.reduce((m,h)=>Math.max(m,h.num||0),0)+1}</h1>${pill()}</div>
 <div class="g g6">${POS.map(p=>`<button data-a="pos" data-v="${p}" class="${p==pos?'on':''}" ${seatFor(p,n)==null?'disabled':''}>${p}</button>`).join('')}</div>
 <div class="row between small"><span>${n} at the table</span><span class="row"><button data-a="seats" data-v="-1" aria-label="One player left">−</button><button data-a="seats" data-v="1" aria-label="One player joined">+</button></span></div>
-<div class="row between"><h3>Your two cards</h3><span class="row">${[0,1].map(i=>S.r[i]?`<button class="pc sm ${seen?'b':'hid'}" data-a="peek">${seen?r10(S.r[i]):'?'}</button>`:`<span class="pc sm none">${i+1}</span>`).join('')}</span></div>
-<div class="g g7">${RANKS.map(r=>`<button data-a="rank" data-v="${r}">${r10(r)}</button>`).join('')}<button data-a="clear" aria-label="Clear cards">Clear</button></div>
-<div class="g g2"><button data-a="suited" data-v="1" class="${S.suited?'on':''}" ${S.r[0]&&S.r[0]==S.r[1]?'disabled':''}>Suited</button><button data-a="suited" data-v="" class="${S.suited?'':'on'}">Offsuit</button></div>
-<p class="muted">${tip?`Tip: ${tip[0]}${tip[1]>1?', worth opening from '+pos:tip[1]?', only if it folds to you':''}.`:'You can skip the cards and just tap Fold or Play.'}</p>
-<div class="g g2"><button class="big rose" data-a="fold">Fold</button><button class="big leaf" data-a="play">Play</button></div>
+<div class="row between"><h3>Your two cards</h3><span class="row">${[0,1].map(i=>S.cards[i]?cardB(S.cards[i],'data-a="peek"','sm',!seen):`<span class="pc sm none">${i==S.cards.length&&S.rank?r10(S.rank):i+1}</span>`).join('')}</span></div>
+<div class="g g7">${RANKS.map(r=>`<button data-a="rank" data-v="${r}" class="${S.rank==r?'on':''}">${r10(r)}</button>`).join('')}<button data-a="clear" aria-label="Clear cards">Clear</button></div>
+<div class="g g4">${SUITS.map(([x,n])=>`<button class="suit ${'♥♦'.includes(x)?'r':'b'}" data-a="suit" data-v="${x}" aria-label="${n}" ${!S.rank||S.cards.some(c=>c.rank==S.rank&&c.suit==x)?'disabled':''}>${x}</button>`).join('')}</div>
+<p class="muted">${tip?`Tip: ${tip[0]}${tip[1]>1?', worth opening from '+pos:tip[1]?', only if it folds to you':''}.`:S.rank?'Now tap its suit.':half()?'Now the second card.':'Tap the number, then the suit, for each card.'}</p>
+<div class="g g2"><button class="big rose" data-a="fold" ${half()?'disabled':''}>Fold</button><button class="big leaf" data-a="play" ${half()?'disabled':''}>Play</button></div>
 <div class="row between">${last?`<button class="plain" data-a="undo">Undo hand ${last.num}</button>`:'<span></span>'}<button class="plain" data-a="token">Tokens (${disc().length})</button></div>
 ${nav('land')}</section>`}
-const blank=()=>{const{n,seat}=ri(),[card1,card2]=quickCards(),position=posOf(seat,n);return{card1,card2,exact:false,position,stack:'',amt:{preflop:position=='BB'?'':'2',flop:'',turn:'',river:''},agg:{},folds:{},board:[null,null,null,null,null],vs:[],result:null,playRating:null,isMiracle:false,note:''}};
+const blank=()=>{const{n,seat}=ri(),[card1,card2]=quickCards(),position=posOf(seat,n);return{card1,card2,exact:!!card1,position,stack:'',amt:{preflop:position=='BB'?'':'2',flop:'',turn:'',river:''},agg:{},folds:{},board:[null,null,null,null,null],vs:[],result:null,playRating:null,isMiracle:false,note:''}};
 const fromHand=h=>({id:h.id,ts:h.ts,num:h.num,wasSkip:!R.isPlayed(h),card1:h.card1,card2:h.card2,exact:h.exact!==false,position:h.position,stack:h.stack||'',amt:Object.fromEntries(ST.map(([k])=>[k,h.bets?.[k]?.amount||''])),agg:Object.fromEntries(ST.map(([k])=>[k,!!h.bets?.[k]?.aggressor])),folds:Object.fromEntries(ST.map(([k])=>[k,!!h.bets?.[k]?.folded])),board:h.board||[null,null,null,null,null],vs:h.vs||[],result:h.result=='skip'?'skip':h.result,playRating:h.playRating,isMiracle:!!h.isMiracle,note:h.note||''});
 function playScreen(){const d=S.draft,seen=Date.now()<S.peek,tot=ST.reduce((a,[k])=>a+num(d.amt[k]),0),tip=d.card1&&d.card2&&strength(d.card1,d.card2,d.position,d.stack,d.amt.preflop),mir=hands().filter(h=>h.isMiracle&&h.id!==d.id).length,bud=1+Math.floor(disc().length/8),here=ri().players.filter(p=>p.here||d.vs.includes(p.name));
 return`<section class="panel full"><div class="top"><h1>${d.id?`Edit hand ${d.num}`:'Playing'}</h1><span class="grow"></span>${pill()}<button data-a="back">${d.id?'Cancel':'Back'}</button></div>
@@ -103,17 +103,17 @@ function paint(h,scr){if(h===lastHtml)return;const f=document.activeElement,sel=
 ui.innerHTML=h;lastHtml=h;lastScr=scr;ui.querySelectorAll('.panel,.sheet').forEach((e,i)=>e.scrollTop=tops[i]||0);if(scr=='login'&&pw!=null&&ui.querySelector('[name=p]'))ui.querySelector('[name=p]').value=pw;if(sel){const e=ui.querySelector(sel);if(e){if(keep!=null)e.value=keep;e.focus({preventScroll:true})}}}
 const setDraft=d=>{S.draft=d;Sync.draft.set(d&&{d,street:S.street,from:S.from})};
 const flash=()=>{S.peek=Date.now()+1100;clearTimeout(flash.t);flash.t=setTimeout(render,1150)};
-function clearCards(){S.r=[];S.suited=false;S.peek=0}
+function clearCards(){S.cards=[];S.rank=null;S.peek=0}
 function go(scr){stopReplay();S.scr=scr;S.say=null;S.modal=null;render()}
 function stopReplay(){clearInterval(S.timer);S.timer=0;S.replaying=false}
 const ZERO=()=>Object.fromEntries(ST.map(([k])=>[k,{amount:0,folded:false,aggressor:false}]));
 // ---- what each button does
 const A={
-rank(v){if(S.r.length>1)clearCards();S.r.push(v);if(S.r[0]==S.r[1])S.suited=false;flash()},
-clear(){clearCards()},peek(){flash()},suited(v){S.suited=!!v},
+rank(v){if(S.cards.length>1)clearCards();S.rank=v},suit(v){S.cards.push({rank:S.rank,suit:v,suitName:SUITS.find(x=>x[0]==v)[1]});S.rank=null;flash()},
+clear(){clearCards()},peek(){flash()},
 pos(v){const s=seatFor(v,ri().n);if(s!=null)Sync.commit(['set',{patch:{seat:s}}])},
 seats(v){const{n,seat}=ri(),m=Math.max(2,Math.min(10,n+ +v));Sync.commit(['set',{patch:{n:m,seat:Math.min(seat,m-1)}}])},
-fold(){const{n,seat}=ri(),[card1,card2]=quickCards(),id=Date.now(),h={id,ts:id,card1,card2,exact:false,bets:ZERO(),total:0,isVPIP:false,result:'skip',position:posOf(seat,n),playRating:null,isMiracle:false,note:null,stack:null};const nt=L.nightOf([...hands(),h]),c=nt.at[id];if(c!=null)h.cell=c;Sync.commit(['hand',{hand:h}],nextSeat());S.last=id;const s=c!=null&&nt.cells[c],k=label(L.keyOf(h));S.say=s?.k=='grown'?{t:'Three seeds together',b:new Set(s.from).size>1?'Choose the spirit that wakes up, or just play on.':'New spirit: '+nameOf(s.key)+'.'}:c==null?{t:'The land is full',b:'The hand is saved.'}:{t:(L.keyOf(h)?k:'Hand')+' folded',b:`A seed is planted, ${3-s.seeds.length} more to wake a spirit here. Tap another spot to move it.`};clearCards()},
+fold(){const{n,seat}=ri(),[card1,card2]=quickCards(),id=Date.now(),h={id,ts:id,card1,card2,exact:!!card1,bets:ZERO(),total:0,isVPIP:false,result:'skip',position:posOf(seat,n),playRating:null,isMiracle:false,note:null,stack:null};const nt=L.nightOf([...hands(),h]),c=nt.at[id];if(c!=null)h.cell=c;Sync.commit(['hand',{hand:h}],nextSeat());S.last=id;const s=c!=null&&nt.cells[c],k=label(L.keyOf(h));S.say=s?.k=='grown'?{t:'Three seeds together',b:new Set(s.from).size>1?'Choose the spirit that wakes up, or just play on.':'New spirit: '+nameOf(s.key)+'.'}:c==null?{t:'The land is full',b:'The hand is saved.'}:{t:(L.keyOf(h)?k:'Hand')+' folded',b:`A seed is planted, ${3-s.seeds.length} more to wake a spirit here. Tap another spot to move it.`};clearCards()},
 pick(v){const h=hands().find(h=>h.id===S.last);if(!h)return;Sync.commit(['hand',{hand:{id:h.id,pick:v||null,picked:true}}]);S.say={t:'New spirit: '+nameOf(v||null),b:'Tap it to say hello.'};S.last=null},
 undo(){const l=hands().find(h=>h.id===S.last);if(!l)return;const{n,seat}=ri();Sync.commit(['unhand',{id:l.id}],['set',{patch:{seat:(seat+1)%n}}]);S.last=null;S.say={t:`Hand ${l.num} removed`,b:'Your position moved back too.'}},
 play(){S.street='preflop';S.from='land';setDraft(blank());S.scr='play';flash();clearCards()},
