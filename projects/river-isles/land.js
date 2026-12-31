@@ -1,7 +1,7 @@
-// One session = one six-sided land: a campfire and 36 spots. 3 folded hands on one spot wake a spirit.
+// One session = one six-sided land: a campfire and 36 spots. 10 seeds on one spot wake a spirit.
 import {noSnow,T,R,seed,rr,mat,em,mesh,at,glow,cloud,cap,ell,ball,cyl,cone,box,hexa,bake,setSeason,pine,tree,tube,mix,flat} from './lib.js';
 import * as I from './isle.js';
-import {ALL,kind} from './hands.js';
+import {ALL,kind} from './hands.js';import {strength} from './strength.js';
 const {G,blossom}=I.toys,H3=Math.sqrt(3);
 export const xy=(q,r)=>[H3*(q+r/2),1.5*r];
 export const CELLS=[];for(let q=-3;q<=3;q++)for(let r=-3;r<=3;r++)if(Math.abs(q+r)<=3&&(q||r)){const[x,z]=xy(q,r);CELLS.push({q,r,x,z,d:Math.hypot(x,z),ring:Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))})}
@@ -12,12 +12,20 @@ const dir=p=>{const a=p/6*Math.PI*2+.52;return[Math.cos(a),Math.sin(a)]};
 const {isSeed,isBad}=globalThis.Rules,ORDER='AKQJT98765432',POSN=['UTG','MP','CO','BTN','SB','BB'];
 export const keyOf=h=>{if(!h.card1||!h.card2)return null;let a=h.card1,b=h.card2;if(ORDER.indexOf(a.rank)>ORDER.indexOf(b.rank))[a,b]=[b,a];return a.rank+b.rank+(a.rank==b.rank?'':a.suit==b.suit?'s':'o')};
 const RANK={myth:3,strong:2,mid:1,deco:0};export const best=s=>[...s].sort((a,b)=>RANK[kind(b)]-RANK[kind(a)])[0]??null;
-export function nightOf(hands){const c=CELLS.map(()=>({k:'meadow'})),at={},n0={};hands.forEach((h,n)=>{const key=keyOf(h),ok=i=>Number.isInteger(i)&&i>=0&&i<36;let cell=h.cell;
+// Seeds: folding a bad hand before the flop gives 3, any other fold or an OK play gives 1, and 10 wake a spirit.
+// Hands without `rule` are from before this: then 3 hands woke a spirit, so each counts as a third and old lands stay as they were.
+export const NEED=10,RULE=2,badHand=h=>!!(h.card1&&h.card2)&&!strength(h.card1,h.card2,h.position,200,0)[1];
+export const seedsOf=h=>!isSeed(h)?0:!h.rule?NEED/3:!Rules.isPlayed(h)&&badHand(h)?3:1;
+const patch=(seeds,pts,n)=>({k:'seeds',seeds,pts,sum:Math.round(pts.reduce((a,x)=>a+x,0)),n});
+export function nightOf(hands){const c=CELLS.map(()=>({k:'meadow'})),at={};hands.forEach((h,n)=>{const key=keyOf(h),ok=i=>Number.isInteger(i)&&i>=0&&i<36;let cell=h.cell;
 if(!isSeed(h)){if(!ok(cell)||c[cell].k!='meadow')cell=seatCell(c,Math.max(0,POSN.indexOf(h.position)));if(cell>=0){c[cell]={k:'played',key,sad:isBad(h),pot:h.total||0,id:h.id};at[h.id]=cell}}
-else{const open=i=>ok(i)&&(c[i].k=='meadow'||c[i].k=='seeds');if(!open(cell))cell=growing(c);if(cell<0)cell=freeCell(c);if(cell>=0){const s=c[cell].k=='seeds'?c[cell].seeds:[],q=[...s,key];at[h.id]=cell;c[cell]=q.length<3?{k:'seeds',seeds:q,n}:{k:'grown',key:q.includes(h.pick)?h.pick:best(q),from:q,id:h.id}}}
-if(isBad(h)){const b=growing(c);if(b>=0){const q=c[b].seeds.slice(0,-1);c[b]=q.length?{...c[b],seeds:q}:{k:'meadow'};if(at[h.id]==b)delete at[h.id]}}});
-return{cells:c,at,seeds:c.reduce((a,s)=>a+(s.k=='seeds'?s.seeds.length:0),0),grown:c.filter(s=>s.k=='grown').length,sad:c.filter(s=>s.sad).length,awake:c.filter(s=>s.k=='grown'||s.k=='played').length}}
-export const growing=c=>{let b=-1;c.forEach((s,i)=>{if(s.k=='seeds'&&s.seeds.length<3&&(b<0||s.n>c[b].n))b=i});return b};
+else{const open=i=>ok(i)&&(c[i].k=='meadow'||c[i].k=='seeds');if(!open(cell))cell=growing(c);if(cell<0)cell=freeCell(c);if(cell>=0){const o=c[cell].k=='seeds'?c[cell]:{seeds:[],pts:[]},q=[...o.seeds,key],p=patch(q,[...o.pts,seedsOf(h)],n);at[h.id]=cell;
+if(p.sum<NEED)c[cell]=p;else{c[cell]={k:'grown',key:ALL.includes(h.pick)?h.pick:best(q),from:q,id:h.id};const left=p.sum-NEED,f=left?freeCell(c):-1;if(f>=0)c[f]=patch([key],[left],n)}}}// seeds over ten start the next patch
+if(isBad(h)){const b=growing(c);if(b>=0){const q=[...c[b].seeds],p=[...c[b].pts];if(h.rule&&p.at(-1)>1)p[p.length-1]--;else{q.pop();p.pop()}c[b]=q.length?patch(q,p,c[b].n):{k:'meadow'};if(at[h.id]==b)delete at[h.id]}}});
+return{cells:c,at,seeds:c.reduce((a,s)=>a+(s.k=='seeds'?s.sum:0),0),grown:c.filter(s=>s.k=='grown').length,sad:c.filter(s=>s.sad).length,awake:c.filter(s=>s.k=='grown'||s.k=='played').length}}
+// three spirits to choose from, never two alike: the best of the hands that made it, then visitors
+export function choices(from,id,name){const seen=new Set(),o=[],add=k=>{if(k&&o.length<3&&!seen.has(name(k))){seen.add(name(k));o.push(k)}};[...from].sort((a,b)=>RANK[kind(b)]-RANK[kind(a)]).forEach(add);for(let i=0,j=id%169;i<169&&o.length<3;i++,j=(j+47)%169)if(['mid','deco'].includes(kind(ALL[j])))add(ALL[j]);return o}
+export const growing=c=>{let b=-1;c.forEach((s,i)=>{if(s.k=='seeds'&&(b<0||s.n>c[b].n))b=i});return b};
 export const seatCell=(c,pos)=>{const[dx,dz]=dir(pos);let b=-1,bs=-1e9;CELLS.forEach((s,i)=>{if(c[i].k!='meadow')return;const dot=(s.x*dx+s.z*dz)/s.d,v=dot*3+s.ring*.35;if(v>bs){bs=v;b=i}});return b};
 export const freeCell=c=>{let b=-1,bs=1e9;CELLS.forEach((s,i)=>{if(c[i].k!='meadow')return;const v=s.ring*.6+((i*7919)%101)/60;if(v<bs){bs=v;b=i}});return b};
 // ---- building one spot
@@ -34,7 +42,7 @@ if(big>.3)for(let k=0;k<5;k++){const a=k*1.26+.6;t.add(ell('rock',[Math.cos(a)*.
 if(lose)t.add(mesh(hexa(.62,ht+.04,ht+.17,.06),'sand'),ell('#8fd06a',[.62,ht+.11,.45],[.15,.025,.12]),ell('#8fd06a',[-.58,ht+.11,-.35],[.15,.025,.12]));
 else for(let k=0;k<(o.lite?5:24);k++){const a=R()*6.3,d=Math.sqrt(R())*.82;if(d>.3||s.k=='meadow')t.add(blade(Math.cos(a)*d,y,Math.sin(a)*d,big>.6?'white':R()<.5?'#8cc95a':'#d2e87e',rr(.13,.25)*(o.lite?1.5:1)))}
 if(!lose&&!o.lite)for(let k=0;k<2;k++){const a=R()*6.3;t.add(...flower(Math.cos(a)*.74,y,Math.sin(a)*.74,['#ff9db4','white','gold'][(i+k)%3]))}
-if(s.k=='seeds'){const n=s.seeds.length;t.add(ell('#a9745a',[0,y,0],[.44,.13,.44]));for(let k=0;k<3;k++){const a=k*2.094+.5;t.add(k<n?ell('gold',[Math.cos(a)*.62,y+.09,Math.sin(a)*.62],[.12,.15,.12]):mesh(new T.TorusGeometry(.1,.025,6,14),'cream',[Math.cos(a)*.62,y+.03,Math.sin(a)*.62],1,[1.571,0,0]))}if(n>1)t.add(cap('#6fbf5a',[0,y,0],[0,y+.45,0],.05),[1,-1].map(k=>ell('#a4dc62',[k*.2,y+.5,0],[.22,.06,.12],[0,0,k*.5])).reduce((a,m)=>(a.add(m),a),new T.Group()));else t.add(ell('#a4dc62',[0,y+.16,0],[.07,.12,.07]));if(n>2)t.add(ell(em('#ffd0e0',.4),[0,y+.72,0],[.22,.3,.22]),glow([0,y+.7,.1],2.2,'#ffe9a8',.7))}
+if(s.k=='seeds'){const n=s.sum;t.add(ell('#a9745a',[0,y,0],[.4,.13,.4]));for(let k=0;k<NEED;k++){const a=k*.628+.5;t.add(k<n?ell('gold',[Math.cos(a)*.64,y+.09,Math.sin(a)*.64],[.1,.14,.1]):mesh(new T.TorusGeometry(.075,.022,5,10),'cream',[Math.cos(a)*.64,y+.03,Math.sin(a)*.64],1,[1.571,0,0]))}if(n>3)t.add(cap('#6fbf5a',[0,y,0],[0,y+.45,0],.05),[1,-1].map(k=>ell('#a4dc62',[k*.2,y+.5,0],[.22,.06,.12],[0,0,k*.5])).reduce((a,m)=>(a.add(m),a),new T.Group()));else t.add(ell('#a4dc62',[0,y+.16,0],[.07,.12,.07]));if(n>6)t.add(ell(em('#ffd0e0',.4),[0,y+.72,0],[.22,.3,.22]),glow([0,y+.7,.1],2.2,'#ffe9a8',.7))}
 bake(t,y);
 if(s.k=='grown'||s.k=='played'){const sp=I.spirit(s.key),k=kind(s.key),sad=s.sad,w=new T.Group(),v=new T.Group();w.position.y=ht+(lose?.12:.09);if(sad){I.wilt(sp);const pl=I.isPlant(s.key);sp.scale.y*=pl?.74:.9;sp.rotation.z=pl?.2:0;sp.position.y=pl?0:-.02}sp.scale.multiplyScalar(k=='strong'?1:k=='myth'?.9:.84);v.add(sp);seed(i);v.rotation.y=rr(-.4,.5);w.add(v);t.add(w);t.userData.sp=v;t.userData.key=s.key;t.userData.sad=!!s.sad;sp.traverse(m=>{if(m.userData.joint)(t.userData.heads??=[]).push(m)});if(sad){(t.userData.heads||[]).forEach(h=>h.rotation.x=h.userData.rx=.5);t.add(bake(at(cloud([0,0,0],.3,'#a9a4cc',4),[.1,ht+2.5,.1],.3)),[-.2,.12,.4].map((x,j)=>{const m=ell(em('#a9c8f4',.6),[x,ht+2.05-j%2*.25,.15],[.03,.09,.03]);m.castShadow=false;return m}).reduce((g,m)=>(g.add(m),g),new T.Group()))}if(k=='deco')bake(t)}
 t.userData.ht=ht;t.userData.i=i;return t}

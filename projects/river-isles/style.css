@@ -57,3 +57,4 @@ input[type=range]{accent-color:var(--violet);padding:0;border:0;background:none}
 @media(max-aspect-ratio:1/1){#ui>.mini{right:0;bottom:62%;padding:6px}.mini button{min-height:36px;padding:4px 10px}.mbot{padding:5px 10px;max-height:82%;overflow:auto}.mbot .row .muted,.mbot .row small,.mtop [aria-current],.msay{display:none}}
 .amt{min-width:54px;text-align:right}.amt.box{text-align:center;display:block}.keys button{font:700 21px "Baloo 2",sans-serif;min-height:48px;background:#fff}.street p{font-size:14px}
 .zoom{position:absolute;left:14px;bottom:14px;display:flex;gap:8px}.zoom button{min-width:50px;background:rgba(255,250,243,.93)}@media(max-aspect-ratio:1/1){.zoom{bottom:calc(62% + 8px);left:8px}}
+#ui:has(.pickbar) .zoom{display:none}
