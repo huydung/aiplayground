@@ -29,6 +29,9 @@ const handLine=h=>`${label(L.keyOf(h))}`;
 const resName=h=>({'fair-win':'Fair win','lucky-win':'Lucky win',won:'Fair win','fair-lost':'Fair loss',lost:'Fair loss','bad-beat':'Bad beat',fold:'Folded',skip:'Folded before the flop'}[h.result]||'Folded before the flop');
 const nav=on=>`<div class="g ${on=='land'?'g4':'g3'}">${[['land','Tonight'],['world','My isles'],['more','More']].map(([k,t])=>`<button data-a="go" data-v="${k}" class="${k==on?'on':''}">${t}</button>`).join('')}${on=='land'?`<button data-a="end" ${hands().length?'':'disabled'}>End</button>`:''}</div>`;
 // ---- screens
+// ten seed places that fill up: the patch the next seeds go to. The newest seeds pop in
+const SEED='<svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 1.5C14.5 6 18 10.5 18 15a8 7.5 0 0 1-16 0C2 10.5 5.5 6 10 1.5Z"/><path class="shine" d="M7 9.5c-1.5 2-2.2 3.6-2.2 5.3"/></svg>';
+function seedHud(nt,last){const i=L.growing(nt.cells),p=i<0?0:nt.cells[i].sum,add=last&&nt.at[last.id]===i?Math.ceil(L.seedsOf(last)):0,rest=nt.seeds-p;return`<div class="seeds" role="img" aria-label="${p} of ${L.NEED} seeds toward the next spirit"><span class="row">${Array.from({length:L.NEED},(_,k)=>`<i class="${k<p?'got':''} ${k<p&&k>=p-add?'new':''}">${SEED}</i>`).join('')}</span><small>${p} of ${L.NEED}${rest?`, ${rest} on other spots`:''}</small></div>`}
 function landScreen(){const hs=hands(),{n,seat}=ri(),pos=posOf(seat,n),seen=Date.now()<S.peek,[c1,c2]=quickCards(),tip=c1&&strength(c1,c2,pos,200,0),nt=L.nightOf(hs),last=hs.find(h=>h.id===S.last),cell=last&&nt.at[last.id],pl=cell!=null&&nt.cells[cell],choose=pl&&pl.k=='grown'&&pl.id===last.id&&!last.picked&&!miniOn();
 const say=S.say||(hs.length?{t:`${count(hs.length,'hand')} tonight`,b:`${count(nt.awake,'spirit')} awake, ${count(nt.seeds,'seed')} waiting.`}:{t:'A new land',b:'36 empty spots around a campfire. Hands on the table, two seconds, then act.'});
 return`${miniOn()?mini.hud(S.say,esc):choose?'':`<div class="say"><h2>${esc(say.t)}</h2><p>${esc(say.b)}</p>${mini&&view?.board?'<button data-a="mini" data-v="on">Mini game</button>':''}</div>`}
@@ -108,6 +111,7 @@ function render(){if(!Sync.signedIn()||S.login){paint(loginScreen(),'login');box
 if(!Sync.ready()&&!hands().length&&!Sync.status().n){paint(`<div class="modal"><div class="sheet" style="width:auto"><h2>${Sync.status().problem?'Cannot reach the server':'Opening your isles'}</h2><p>${Sync.status().problem?'Trying again. You can also start without it, and your hands are kept on this phone.':'One moment.'}</p>${Sync.status().problem?'<button class="go" data-a="offline">Start anyway</button>':''}</div></div>`,'load');if(!S.offline)return}
 const flat=S.scr=='play'||S.scr=='more';box.classList.toggle('off',flat);view?.active(!flat);
 let h=S.scr=='play'?playScreen():S.scr=='more'?moreScreen():S.scr=='world'?worldScreen():S.scr=='session'?sessionScreen():landScreen();
+if(S.scr=='land'&&!miniOn()){const nt=L.nightOf(hands());h+=seedHud(nt,hands().find(x=>x.id===S.last))}
 if(view&&!flat&&!S.modal&&!(S.scr=='land'&&miniOn()))h+=`<div class="zoom"><button data-a="zoom" data-v="1" aria-label="Closer">+</button><button data-a="zoom" data-v="-1" aria-label="Further away">−</button><button data-a="zoom" data-v="0">Whole view</button></div>`;
 if(S.modal)h+=S.modal.k=='end'?endModal():S.modal.k=='card'?cardModal():S.modal.k=='stack'?stackModal():tokenModal();paint(h,S.scr);
 if(!view||flat)return;const w=innerWidth,hh=innerHeight,p=ui.querySelector('.side');if(p){if(w>hh)view.offset(p.offsetWidth/w,0);else view.offset(0,p.offsetHeight/hh)}
