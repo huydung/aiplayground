@@ -1,5 +1,7 @@
 // Starts the real server on a throwaway folder and checks that no change is lost, doubled or readable without the password.
 import assert from 'assert';import fs from 'fs';import os from 'os';import path from 'path';import {spawn} from 'child_process';import {fileURLToPath} from 'url';
+import {nameOf} from './isle.js';import {ALL} from './hands.js';
+assert.equal(new Set(ALL.map(nameOf)).size,169,'every starting hand has a spirit of its own');
 const root=path.join(path.dirname(fileURLToPath(import.meta.url)),'../..'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'river-')),PORT=4177,B=`http://localhost:${PORT}/api/`;
 let srv;const up=async()=>{srv=spawn('node',['server.js'],{cwd:root,env:{...process.env,PORT,DATA_DIR:dir,GITHUB_TOKEN:'',RIVER_BACKUP_REPO:''},stdio:'ignore'});for(let i=0;i<50;i++){try{await fetch(B+'river/status');return}catch{await new Promise(r=>setTimeout(r,100))}}};
 const J=(u,m,b,h)=>fetch(B+u,{method:m,headers:{'content-type':'application/json',...h},body:b&&JSON.stringify(b)}).then(async r=>({s:r.status,b:await r.json()}));

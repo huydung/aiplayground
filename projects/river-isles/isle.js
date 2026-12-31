@@ -1,17 +1,15 @@
 import {T,R,seed,rr,C,mix,mat,em,mesh,at,glow,tube,cloud,cap,ell,ball,cyl,cone,box,hexa,bake,flat,PAINT} from './lib.js';
-import {RK,MYTH,STRONG,kind} from './hands.js';
-import {M,S,D,Q,G} from './toys.js';
-import {PLANTS,FLORA,SPROUTS,wildflower} from './plants.js';
+import {MYTH,STRONG,kind} from './hands.js';
+import {M,S,G} from './toys.js';
+import {PLANTS,wildflower} from './plants.js';import {OWN,grows} from './spirits.js';
 export {world3} from './lib.js';export {WX} from './palette.js';export {M};export * as toys from './toys.js';
 const hash=k=>[...k].reduce((a,c)=>a*31+c.charCodeAt(0),7)%997;
-// everyday hands: ten plants for every two animals. decorations: half small plants, half objects
-const MID=[...FLORA,['Rabbit',Q[3]],['Sheep',Q[5]]],DECO=[...SPROUTS,...['Stone lantern','Cairn','Signpost','Garden bench','Mushroom ring','Flower pot','Pinwheel'].map((n,i)=>[n,D[i]])];
-function raw(key){if(!key)return wildflower();const k=kind(key),t=key.slice(0,2);seed(hash(key));if(k=='myth')return at(M[t](),[0,0,0],.92);if(k=='strong')return(PLANTS[key]||S[key])();return k=='deco'?DECO[hash(key)%DECO.length][1]():at(MID[hash(key)%MID.length][1](),[0,0,0],.9)}
+function raw(key){if(!key)return wildflower();seed(hash(key));if(OWN[key])return OWN[key][1]();return kind(key)=='myth'?at(G(M[key.slice(0,2)]()),[0,0,0],.92):(PLANTS[key]||S[key])()}
 // a spirit after a badly played hand: colours fade, leaves brown, head down
 export function wilt(g){g.traverse(m=>{const a=m.geometry?.attributes;if(!a?.aLit)return;for(const[A,k]of[[a.aLit.array,[1.02,.84,.7]],[a.aShade.array,[.95,.78,.86]]])for(let i=0;i<A.length;i+=4){const l=A[i]*.35+A[i+1]*.5+A[i+2]*.15;if(l<75&&A===a.aLit.array)continue;for(let j=0;j<3;j++)A[i+j]=A[i+j]*.26+l*k[j]*.66}for(let i=3;i<a.aFx.array.length;i+=4){a.aFx.array[i]=1;a.aFx.array[i-1]*=.4}});return g}
 export const spirit=key=>bake(G(raw(key)),0);
-export const nameOf=key=>{if(!key)return'Wildflower';const k=kind(key),t=key.slice(0,2);return k=='myth'?MYTH[t][0]:k=='strong'?STRONG[key]:(k=='deco'?DECO:MID)[hash(key)%(k=='deco'?DECO:MID).length][0]};
-export const isPlant=key=>{const n=nameOf(key);return!key||!!PLANTS[key]||/^AK|^AQ|^AJ|^KQ|^KT|^JT/.test(key)&&kind(key)=='strong'||[...FLORA,...SPROUTS].some(f=>f[0]==n)};
+export const nameOf=key=>!key?'Wildflower':OWN[key]?.[0]??STRONG[key]??MYTH[key.slice(0,2)][0];
+export const isPlant=key=>!key||grows(key)||!!PLANTS[key];
 // ---- weather
 export function localWx(w,r,n=1){const g=new T.Group(),mv=[];const drops=(c,k,col,len,o)=>{const m=flat(col,o);const im=new T.InstancedMesh(len?new T.CapsuleGeometry(.022,len,2,5):ball(1),m,k),d=[],X=new T.Object3D();for(let i=0;i<k;i++)d.push([rr(-r,r),rr(.2,8.5),rr(-r,r)]);im.userData.step=t=>{d.forEach((p,i)=>{const y=((p[1]-t*(len?9:1.1))%8.5+8.5)%8.5+.1;X.position.set(p[0]+(len?0:Math.sin(t+i)*.4),y,p[2]);X.rotation.z=len?.12:0;X.scale.setScalar(len?1:.075+(i%3)*.02);X.updateMatrix();im.setMatrixAt(i,X.matrix)});im.instanceMatrix.needsUpdate=true};im.userData.step(0);im.frustumCulled=false;mv.push(im);g.add(im)};
 if(w=='storm'){for(let i=0;i<5*n;i++)g.add(cloud([rr(-r,r)*.85,rr(7.6,9.4),rr(-r,r)*.7],rr(1.1,1.7),mix('#5b5f9c','#8085bd',R()),6));drops(0,360*n|0,'#a9c4ee',.8,.55);const b=G([[.5,8,-.15,6.3],[-.15,6.3,.55,5.9],[.55,5.9,-.2,3.2]].map(([x,y,u,v])=>cap(em('#ffe88a',1),[x,y,0],[u,v,0],.17)));b.position.set(r*.45,0,-r*.3);bake(b);g.add(b);g.userData.bolt=b;g.add(glow([r*.45,5,-r*.3],7,'#cfd8ff',.5))}
