@@ -42,6 +42,7 @@ ${NOISE}
 vec3 lin(vec3 c){return pow(c,vec3(2.2));}
 float line(float x,float w){float d=abs(fract(x)-.5),f=fwidth(x);return smoothstep(.5-w-f,.5-w+f,d)*(1.-smoothstep(.15,.5,f));}
 void main(){vec3 N=normalize(cross(dFdx(vW),dFdy(vW))),V=normalize(cameraPosition-vW);vec3 lit=lin(vLit.rgb),sh=lin(vShade.rgb);float open=vLit.a,pat=floor(vFx.x+.5),emit=vFx.y/255.;
+if(pat==8.){N=normalize(N*.3*sign(N.y+.001)+vec3(0.,1.,0.));open=.62+.38*open;}// grass is lit like the ground it grows on
 float wob=vn(vL.xy*7.+vL.z*5.)*.65+vn(vL.zy*17.+vL.x*11.)*.35-.5;
 if(pat==1.){float l=line(vL.y*5.+wob*.15,.07);lit=mix(lit,sh,l*.55);}
 if(pat==2.){float b=smoothstep(.52,.6,vn(vW.xz*1.5)+wob*.25);lit=mix(lit,lit*vec3(1.13,1.07,.82),b);}
@@ -62,10 +63,11 @@ if(own&&gr&&pat!=2.)lit*=vec3(.8,.96,.75);if(own&&pat==2.&&gr)lit=mix(lit*vec3(.
 #if SEASON==3
 if(own&&pat==2.&&gr){lit=mix(vec3(.8,.52,.13),vec3(.84,.3,.07),smoothstep(.55,.6,vn(vW.xz*1.9)+wob*.2));sh=vec3(.4,.15,.2);}
 else if(own&&crown){lit=hs<.34?vec3(.88,.25,.05):hs<.67?vec3(.74,.1,.055):vec3(.93,.53,.07);lit=mix(lit,lit*vec3(1.12,1.35,1.1),smoothstep(.45,.5,vn(vL.xy*2.5+vL.z)));sh=lit*vec3(.5,.42,.8)+vec3(.02,.0,.06);}
-else if(own&&gr&&pat==0.&&vFx.z>=100.){lit=vec3(.78,.44,.1);sh=vec3(.4,.15,.2);}
+else if(own&&gr&&(pat==8.||pat==0.&&vFx.z>=100.)){lit=vec3(.78,.44,.1);sh=vec3(.4,.15,.2);}
 #endif
 #if SEASON==4
 if(pat<4.&&own){float u=smoothstep(.38,.48,N.y+wob*.35);lit=mix(lit,vec3(1.,.985,.97),u);sh=mix(sh,vec3(.52,.5,.8),u);}
+if(pat==8.){lit=mix(lit,vec3(.93,.96,1.),.7);sh=vec3(.52,.55,.8);}
 if(pat==7.){lit=mix(vec3(.72,.9,1.),vec3(.95,.98,1.),smoothstep(.55,.6,vn(vW.xz*3.)));sh=vec3(.4,.5,.82);}
 #endif
 #endif
@@ -74,7 +76,7 @@ float sun=(smoothstep(-.12,.95,nl)*.8+.2*smoothstep(-.02,.1,nl))*mix(.12,1.,shad
 vec3 st=(pat==4.||pat==5.)?mix(uSunTint,vec3(1.),.65):uSunTint;vec3 c=mix(sh*uShadeTint,lit*st,sun);
 c*=mix(vec3(.62,.5,.72),vec3(1.),smoothstep(.1,.95,open));
 c+=vec3(.02,.05,.015)*max(-N.y,0.);
-float rim=pow(1.-max(dot(N,V),0.),3.);if(pat!=4.&&pat!=5.&&pat!=2.)c=mix(c,lit*uSunTint,rim*(.2+.45*sun));
+float rim=pow(1.-max(dot(N,V),0.),3.);if(pat!=4.&&pat!=5.&&pat!=2.&&pat!=8.)c=mix(c,lit*uSunTint,rim*(.2+.45*sun));
 c=mix(c,lit*1.05,emit);
 c=mix(c,uHaze,.07+.12*smoothstep(1.4,-.3,vW.y)*float(pat!=4.));c+=uSunTint*pow(max(dot(N,normalize(uSun+V)),0.),6.)*.05;
 float f=smoothstep(uFog.x,uFog.y*(pat==4.?3.2:1.),distance(cameraPosition,vW));c=mix(c,uHaze,f);
