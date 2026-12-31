@@ -4,6 +4,8 @@
   const WINS = ['fair-win', 'lucky-win', 'won'], LOSSES = ['fair-lost', 'bad-beat', 'lost'];
   const isPlayed = h => !!h.played || !!h.isVPIP || WINS.includes(h.result) || LOSSES.includes(h.result);
   const isBad = h => h.playRating > 0 && h.playRating <= 2;
+  // on the land: Good or Perfect wakes a lively spirit, Bad or Terrible a sad one; folded, OK and unrated hands are seeds
+  const isSeed = h => !isPlayed(h) || !(isBad(h) || h.playRating >= 4);
   // Dave's numbers: a stack is 200. Lose more than 300 = winter, 51 to 300 = autumn, within 50 = spring, more = summer
   const seasonOf = pnl => pnl < -300 ? 4 : pnl < -50 ? 3 : pnl <= 50 ? 1 : 2;
   const piecesOf = pnl => Math.floor(Math.abs(pnl) / 20);
@@ -49,6 +51,6 @@
     }
     return d;
   }
-  const api = { WINS, LOSSES, TYPES: ['hand', 'unhand', 'token', 'untoken', 'end', 'session', 'set'], isPlayed, isBad, seasonOf, piecesOf, apply };
+  const api = { WINS, LOSSES, TYPES: ['hand', 'unhand', 'token', 'untoken', 'end', 'session', 'set'], isPlayed, isBad, isSeed, seasonOf, piecesOf, apply };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Rules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

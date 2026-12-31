@@ -9,11 +9,11 @@ export const CELLS=[];for(let q=-3;q<=3;q++)for(let r=-3;r<=3;r++)if(Math.abs(q+
 export const slot=(a,b)=>xy(a*4-b*3,a*3+b*7-0*a);
 const dir=p=>{const a=p/6*Math.PI*2+.52;return[Math.cos(a),Math.sin(a)]};
 // ---- rules: the land is always rebuilt from the saved hands, so replay is just "the first n hands"
-const {isPlayed,isBad}=globalThis.Rules,ORDER='AKQJT98765432',POSN=['UTG','MP','CO','BTN','SB','BB'];
+const {isSeed,isBad}=globalThis.Rules,ORDER='AKQJT98765432',POSN=['UTG','MP','CO','BTN','SB','BB'];
 export const keyOf=h=>{if(!h.card1||!h.card2)return null;let a=h.card1,b=h.card2;if(ORDER.indexOf(a.rank)>ORDER.indexOf(b.rank))[a,b]=[b,a];return a.rank+b.rank+(a.rank==b.rank?'':a.suit==b.suit?'s':'o')};
 const RANK={myth:3,strong:2,mid:1,deco:0};export const best=s=>[...s].sort((a,b)=>RANK[kind(b)]-RANK[kind(a)])[0]??null;
 export function nightOf(hands){const c=CELLS.map(()=>({k:'meadow'})),at={},n0={};hands.forEach((h,n)=>{const key=keyOf(h),ok=i=>Number.isInteger(i)&&i>=0&&i<36;let cell=h.cell;
-if(isPlayed(h)){if(!ok(cell)||c[cell].k!='meadow')cell=seatCell(c,Math.max(0,POSN.indexOf(h.position)));if(cell>=0){c[cell]={k:'played',key,sad:isBad(h),pot:h.total||0,id:h.id};at[h.id]=cell}}
+if(!isSeed(h)){if(!ok(cell)||c[cell].k!='meadow')cell=seatCell(c,Math.max(0,POSN.indexOf(h.position)));if(cell>=0){c[cell]={k:'played',key,sad:isBad(h),pot:h.total||0,id:h.id};at[h.id]=cell}}
 else{const open=i=>ok(i)&&(c[i].k=='meadow'||c[i].k=='seeds');if(!open(cell))cell=growing(c);if(cell<0)cell=freeCell(c);if(cell>=0){const s=c[cell].k=='seeds'?c[cell].seeds:[],q=[...s,key];at[h.id]=cell;c[cell]=q.length<3?{k:'seeds',seeds:q,n}:{k:'grown',key:q.includes(h.pick)?h.pick:best(q),from:q,id:h.id}}}
 if(isBad(h)){const b=growing(c);if(b>=0){const q=c[b].seeds.slice(0,-1);c[b]=q.length?{...c[b],seeds:q}:{k:'meadow'};if(at[h.id]==b)delete at[h.id]}}});
 return{cells:c,at,seeds:c.reduce((a,s)=>a+(s.k=='seeds'?s.seeds.length:0),0),grown:c.filter(s=>s.k=='grown').length,sad:c.filter(s=>s.sad).length,awake:c.filter(s=>s.k=='grown'||s.k=='played').length}}
