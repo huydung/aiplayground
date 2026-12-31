@@ -22,7 +22,7 @@ return TOP.has(k)?['Monster',5]:f==0?['Premium',4]:f<=2?['Strong',3]:f<=4?['Play
 // How big a hand's spirit stands, 72o to AA: hands the guide opens earlier come first, then Bill Chen's points decide.
 const chen=k=>{const v=c=>({A:10,K:8,Q:7,J:6,T:5})[c]||c/2,i=LV.indexOf(k[0]),g=LV.indexOf(k[1])-i-1;return g<0?Math.max(5,v(k[0])*2):v(k[0])+(k[2]=='s'?2:0)-[0,1,2,4,5][Math.min(g,4)]+(g<2&&i>2?1:0)};
 const BYSIZE=ALL.map(k=>[FROM[k]??9,-chen(k),k]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);
-export const sizeOf=k=>.5+2.2*(1-BYSIZE.indexOf(k)/168)**2;
+export const sizeOf=k=>.6+2.1*(1-BYSIZE.indexOf(k)/168)**2;
 
 // Poker God's old hand strength meter. Only for hands saved with rule 2, so lands grown with it never change.
 export function oldStrength(card1, card2, position, stack, preflopBet) {
