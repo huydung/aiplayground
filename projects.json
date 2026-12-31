@@ -1,5 +1,10 @@
 {
   "_comment": "Folder entries: key = folder name under projects/, 'hidden: true' = served but not listed. Link entries: external URLs shown as cards on the homepage.",
+  "year-house": {
+    "label": "Ngôi nhà của năm · House of the Year",
+    "description": "Look back on your year in 5 to 10 minutes: eight questions light eight windows of a tall Hanoi house, you name the year, and open the door to the next. Ends in a poster to share. In English or Vietnamese.",
+    "hidden": false
+  },
   "worklife-needs": {
     "label": "Five Needs For Work & Life",
     "description": "Rate how well your current role fulfills five core work-life needs — livelihood, integrity, connection, significance, and progression — and visualize the result as a flower.",

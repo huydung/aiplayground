@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ngôi nhà của năm · House of the Year</title>
+<meta name="description" content="Nhìn lại một năm qua tám ô cửa sổ, trong 5 đến 10 phút. Look back on your year through eight windows, in 5 to 10 minutes.">
+<meta name="theme-color" content="#1b2f5e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231b2f5e'/%3E%3Cpath d='M4 14 16 4l12 10v14H4z' fill='%23ffc65a'/%3E%3Cpath d='M10 16h12v8H10z' fill='%231b2f5e'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;700&family=Merriweather:wght@900&display=swap">
+<style>
+:root{--ink:#1d1d1d;--night:#1b2f5e;--deep:#13224a;--gold:#ffc65a;--serif:Merriweather,Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--night);color:#fff;color-scheme:dark;font:500 17px/1.55 'Be Vietnam Pro',system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;min-height:44px}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+header{display:flex;align-items:center;gap:14px;max-width:1080px;margin:auto;padding:12px 16px}
+#bar{flex:1;height:6px;background:#ffffff33;border-radius:3px;overflow:hidden}
+#bar i{display:block;height:100%;background:var(--gold);transition:width .3s}
+#lang{background:none;font-weight:700;padding:0 8px;text-decoration:underline;text-underline-offset:4px}
+main{max-width:1080px;margin:auto;padding:0 16px 40px;display:grid;gap:20px 48px}
+#view{display:block;width:100%;border-radius:6px;background:var(--deep)}
+#shot{display:block;width:100%;border-radius:6px}
+h1{font:900 clamp(25px,6.4vw,38px)/1.3 var(--serif);margin:0 0 8px}
+h1:focus{outline:0}
+p{margin:0 0 14px;max-width:60ch}
+label,legend{display:block;font-weight:700;margin:16px 0 6px;padding:0}
+fieldset{border:0;margin:0;padding:0}
+textarea,input[type=text]{width:100%;padding:12px;border:0;border-radius:6px;background:#fff;color:var(--ink);color-scheme:light;font-size:18px}
+textarea{resize:none;display:block}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.emo{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.emo button,.emo input{font-size:26px;line-height:1;height:50px;padding:0;text-align:center;background:var(--deep);border-radius:6px;color:#fff}
+.emo input{font-size:16px!important;border:1px solid #ffffff80!important;color-scheme:dark}
+.emo input:not(:placeholder-shown){font-size:26px!important;border:3px solid var(--gold)!important}
+.emo input::placeholder{color:#fff;opacity:.85}
+.chip{background:var(--deep);border-radius:22px;padding:8px 16px;text-align:left;font-size:16px;line-height:1.35}
+[aria-pressed=true]{background:var(--gold)!important;color:var(--ink)!important}
+.left{text-align:right;font-size:14px;margin:4px 0 0;max-width:none}
+.nav{display:flex;gap:10px;margin-top:22px}
+.main{background:var(--gold);color:var(--ink);font-weight:700;border-radius:6px;padding:12px 22px;flex:1}
+.ghost{background:none;box-shadow:inset 0 0 0 1px #ffffff80;border-radius:6px;padding:12px 18px}
+.recap{margin:0 0 6px;padding:0;list-style:none;display:grid;gap:6px;font-size:16px}
+.recap li{display:grid;grid-template-columns:30px 1fr}
+.sky button{display:flex;align-items:center;gap:10px;width:100%;background:var(--deep);border-radius:6px;padding:8px 12px;text-align:left;font-size:16px}
+.sky .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.sky i{width:28px;height:38px;border-radius:3px;flex:none}
+.small{font-size:15px}
+@media(min-width:820px){main{grid-template-columns:400px 1fr;align-items:start}#pic{position:sticky;top:16px}#form{padding-top:16px}}
+@media(prefers-reduced-motion:reduce){#bar i{transition:none}}
+</style>
+</head>
+<body>
+<header><div id="bar" aria-hidden="true"><i></i></div><button id="lang"></button></header>
+<main><div id="pic"><canvas id="view" role="img"></canvas><img id="shot" alt="" hidden></div><div id="form"></div></main>
+<noscript>Ứng dụng cần bật JavaScript. This app needs JavaScript.</noscript>
+<script>
+{
+/* ---------- words: every text is [English, Tiếng Việt] ---------- */
+const now = new Date(), YEAR = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const MAX = 90;
+// label on the window, question, hint, emoji to pick, sentence starters, window colours, dark window?
+const Q = y => [
+ {l:['Proud of','Tự hào'], q:['What are you most proud of this year?','Điều gì làm bạn tự hào nhất năm nay?'], h:['Big or small. Something you did, made, or kept going.','Lớn hay nhỏ đều được. Điều bạn đã làm, đã tạo ra, hoặc đã không bỏ cuộc.'], e:['🏆','🚀','🎓','💼','🎨','💪','🏃','🏡','🌱'], s:[['I finally ','I finished ','I kept '],['Cuối cùng mình đã ','Mình hoàn thành ','Mình vẫn giữ được ']], c:['#FFF0B8','#FFC74F']},
+ {l:['Thank you','Biết ơn'], q:['Who made your year better?','Ai đã làm năm của bạn tốt đẹp hơn?'], h:['Name them, and say what they did.','Gọi tên họ, và kể điều họ đã làm cho bạn.'], e:['❤️','👨‍👩‍👧‍👦','🤝','🫂','👵','💐','🧑‍🏫','🐶','☎️'], s:[['Thank you, ','To my family, for '],['Cảm ơn ','Cảm ơn gia đình vì ']], c:['#FFD9DD','#F58C9E']},
+ {l:['Small joy','Niềm vui nhỏ'], q:['What small thing made you happy, again and again?','Điều nhỏ bé nào làm bạn vui, hết lần này đến lần khác?'], h:['A habit, a place, a taste, a song.','Một thói quen, một góc quen, một món ăn, một bài hát.'], e:['☕','🎵','🍜','📚','🌿','🎹','🎱','🚲','🌅'], s:[['Morning ','Evenings with '],['Mỗi sáng ','Những tối cùng ']], c:['#E9F3BF','#AFCB62']},
+ {l:['Came through','Đã vượt qua'], q:['What was hard, and you came through it?','Điều gì khó khăn mà bạn đã đi qua?'], h:['Say only what you want to. You can close this window before sharing.','Chỉ viết điều bạn muốn. Bạn có thể đóng ô cửa này trước khi chia sẻ.'], e:['🌧️','⛰️','🩹','🌊','🔥','🌙','🕯️','🧩','⚓'], s:[['Losing ','The months when '],['Mất đi ','Những tháng ngày ']], c:['#31456F','#1B2848'], d:1},
+ {l:['Learned','Học được'], q:['What did this year teach you?','Năm nay đã dạy bạn điều gì?'], h:['One lesson you would pass on to a friend.','Một bài học bạn muốn kể lại cho một người bạn.'], e:['💡','📖','🧭','🔑','🌳','👂','⏳','🪞','🧠'], s:[['It is okay to ','I can ','Less '],['Không sao nếu ','Mình có thể ','Bớt ']], c:['#D3F0EA','#6CC3B7']},
+ {l:['First time','Lần đầu tiên'], q:['What did you do for the first time?','Bạn đã làm điều gì lần đầu tiên?'], h:['A new place, skill, taste, or a brave try.','Một nơi mới, kỹ năng mới, món mới, hay một lần dám thử.'], e:['✨','✈️','🎤','🏊','🍳','🎬','🎸','🗺️','🧗'], s:[['I tried ','I went to '],['Mình đã thử ','Mình đã đến ']], c:['#E6D8FA','#A98ADB']},
+ {l:['Once more','Muốn trở lại'], q:['Which moment would you live again?','Khoảnh khắc nào bạn muốn quay trở lại?'], h:['Close your eyes for a second. Where are you? Who is there?','Nhắm mắt một giây. Bạn đang ở đâu? Có ai ở đó?'], e:['🌊','🎂','🏖️','🧧','🎄','🎉','🌄','💍','🚗'], s:[['That evening when ','The day '],['Buổi tối hôm ấy ','Ngày ']], c:['#CDEBF8','#62AEDB']},
+ {l:['Left behind','Để lại'], q:[`What will you leave behind in ${y}?`,`Bạn muốn để lại điều gì ở năm ${y}?`], h:['A worry, a habit, a grudge. Something too heavy to carry on.','Một nỗi lo, một thói quen, một điều còn giận. Thứ quá nặng để mang theo.'], e:['🍂','🎈','🎒','⏰','📱','🚪','🧳','🪨','🕊️'], s:[['Worrying about ','Saying yes to '],['Lo lắng về ','Việc cứ phải ']], c:['#FFE0C4','#F29A62']}
+];
+const TITLES = [['The year I slowed down','The year of courage','The year of family','The year I began again','The year I kept going'],['Năm mình sống chậm lại','Năm của can đảm','Năm của gia đình','Năm bắt đầu lại','Năm không bỏ cuộc']];
+const WORDS = [['Play','Health','Focus','Courage','Together','Lighter'],['Vui','Khoẻ','Tập trung','Can đảm','Bên nhau','Nhẹ nhàng']];
+const SKIES = [
+ {n:['Dusk: a bit of everything','Hoàng hôn: đủ cả vui buồn'], c:['#1B3B6F','#8A4F8F','#F5776B','#FFC48A']},
+ {n:['Clear and bright','Trời trong, nắng đẹp'], c:['#14598A','#3D93BF','#A5D8E6','#FFE9B8']},
+ {n:['Rain, then clearing','Mưa rồi lại tạnh'], c:['#263850','#46607A','#8CA6B6','#F3D9A4']},
+ {n:['Quiet and starry','Đêm yên, nhiều sao'], c:['#0B1233','#1B2760','#3D3A86','#7A5AA6']},
+ {n:['Dawn: something began','Bình minh: điều gì đó bắt đầu'], c:['#6B1D4B','#B63A59','#F0805A','#FFD08A']}
+];
+const U = {
+ start:['Open the first window','Mở ô cửa đầu tiên'], cont:['Continue','Tiếp tục'], next:['Next','Tiếp'], back:['Back','Quay lại'], skip:['Skip','Bỏ qua'],
+ h0:[`Your ${YEAR}, as a house`,`Năm ${YEAR} của bạn là một ngôi nhà`],
+ p0:['Eight questions light eight windows. Then you name the year and open the door to the next one. It takes 5 to 10 minutes.','Tám câu hỏi thắp sáng tám ô cửa. Sau đó bạn đặt tên cho cả năm, rồi mở cửa bước sang năm mới. Chỉ mất 5 đến 10 phút.'],
+ priv:['Your answers stay on this device. Nothing is sent anywhere.','Câu trả lời chỉ nằm trên thiết bị này, không gửi đi đâu cả.'],
+ name:['Your name on the house (optional)','Tên bạn trên ngôi nhà (không bắt buộc)'],
+ write:['Your words','Lời của bạn'], pick:['Pick an emoji','Chọn một emoji'], own:['Other','Khác'], ownl:['Type any other emoji','Gõ một emoji khác'],
+ starts:['Need a start?','Cần một gợi ý mở đầu?'],
+ h9:['Look at all your windows. What is this year called?','Nhìn lại tất cả ô cửa. Bạn gọi năm nay là gì?'], p9:['One line that holds the whole year. It becomes the title of your poster.','Một dòng gói lại cả năm. Đây sẽ là tựa đề tấm poster của bạn.'], none:['No windows lit yet. You can go back, or just name the year.','Chưa có ô cửa nào sáng. Bạn có thể quay lại, hoặc đặt tên luôn cho năm.'],
+ title:['Name of the year','Tên của năm'], sky:['And the sky over it?','Bầu trời của năm ấy thế nào?'],
+ h10:[`The door to ${YEAR+1} is open`,`Cánh cửa ${YEAR+1} đang mở`], p10:['Choose one word to walk in with, and one step small enough to do in January.','Chọn một từ để mang theo, và một bước đủ nhỏ để làm ngay trong tháng Một.'],
+ word:[`Your word for ${YEAR+1}`,`Từ khoá của bạn cho ${YEAR+1}`], first:['My first small step','Bước nhỏ đầu tiên'], firstp:['Call Dad every Sunday','Gọi cho bố mỗi Chủ nhật'],
+ lights:['Turn on the lights','Bật đèn cả ngôi nhà'],
+ h11:['The lights are on','Nhà đã lên đèn'], p11:['This was your year. Take a moment to read every window.','Đây là một năm của bạn. Hãy dành một phút đọc lại từng ô cửa.'],
+ hide:['Tap to close a window you want to keep private','Chạm để đóng ô cửa bạn muốn giữ riêng'], share:['Share','Chia sẻ'], save:['Save image','Lưu ảnh'], hold:['You can also press and hold the picture to save it.','Bạn cũng có thể nhấn giữ bức ảnh để lưu.'],
+ edit:['Edit my answers','Sửa câu trả lời'], reset:['Start over','Làm lại từ đầu'], sure:['Erase everything?','Xoá hết để làm lại?'], fail:['Could not save here. Press and hold the picture instead.','Không lưu được ở đây. Bạn hãy nhấn giữ bức ảnh.'],
+ mine:[`House of ${YEAR}`,`Ngôi nhà ${YEAR}`], of:['by','của'], alt:['Your house poster','Tấm poster ngôi nhà của bạn'], other:['Tiếng Việt','English']
+};
+
+/* ---------- state ---------- */
+const KEY = 'year_house_' + YEAR, fresh = () => ({lang: /^en/i.test(navigator.language) ? 0 : 1, step:0, a:Array.from({length:8},()=>({e:'',t:''})), sky:0, title:'', name:'', word:'', first:'', hide:[]});
+let S = fresh();
+try { S = {...S, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const L = p => p[S.lang], u = k => L(U[k]), QS = Q(YEAR);
+const lit = i => S.a[i].t.trim() !== '';
+
+/* ---------- poster: one canvas, 1080 x 1920, used for preview and for the shared image ---------- */
+const W = 1080, H = 1920, poster = document.createElement('canvas'); poster.width = W; poster.height = H;
+const g = poster.getContext('2d');
+const SERIF = 'Merriweather, Georgia, serif', SANS = '"Be Vietnam Pro", system-ui, sans-serif', EMO = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+const R = (x,y,w,h,f) => { g.fillStyle = f; g.fillRect(x,y,w,h); };
+const grad = (y0,y1,c) => { const k = g.createLinearGradient(0,y0,0,y1); c.forEach((v,i) => k.addColorStop(i/(c.length-1), v)); return k; };
+const T = (s,x,y,font,f,al='left') => { g.font = font; g.fillStyle = f; g.textAlign = al; g.textBaseline = 'alphabetic'; g.fillText(s,x,y); };
+const E = (s,x,y,z) => { g.textBaseline = 'middle'; g.font = z+'px '+EMO; g.textAlign = 'center'; g.fillStyle = '#000'; g.fillText(s,x,y); };
+function wrap(txt, w) {
+  const out = []; let line = '';
+  for (let word of txt.trim().split(/\s+/)) {
+    if (line && g.measureText(line+' '+word).width > w) { out.push(line); line = ''; }
+    while (g.measureText(word).width > w) { let n = word.length; while (n > 1 && g.measureText(word.slice(0,n)).width > w) n--; out.push(word.slice(0,n)); word = word.slice(n); }
+    line = line ? line+' '+word : word;
+  }
+  return line ? [...out, line] : out;
+}
+// largest size at which the text fits the box
+function fit(txt, w, h, max, min, weight, fam, lh) {
+  for (let z = max;; z -= 2) { g.font = `${weight} ${z}px ${fam}`; const ls = wrap(txt, w); if (z <= min || ls.length*z*lh <= h) return {z, ls, font:g.font}; }
+}
+const HX = 70, HW = 940, FY = 408, FH = 254, WW = 386, WH = 206;
+const box = i => [HX + 42 + (i%2)*(HW/2), FY + 26 + (i>>1)*FH, WW, WH];
+function slats(x,y,w,h) { R(x,y,w,h,'#2B6A5B'); for (let k = y+12; k < y+h-4; k += 15) R(x+5,k,w-10,4,'#1B4A40'); }
+function drawWindow(i, on, cur) {
+  const [x,y,w,h] = box(i), q = QS[i], ink = q.d ? '#fff' : '#1d1d1d';
+  R(x-8,y-8,w+16,h+16,'#FFF3D6'); R(x-20,y+h+8,w+40,10,'#B86518');
+  if (!on) { slats(x,y,w/2-2,h); slats(x+w/2+2,y,w/2-2,h); return; }
+  slats(x-36,y-4,25,h+8); slats(x+w+11,y-4,25,h+8);
+  R(x,y,w,h,grad(y,y+h,q.c));
+  if (q.d) { g.strokeStyle = '#ffffff2e'; g.lineWidth = 3; g.beginPath(); for (let k = 0; k < 16; k++) { const rx = x+14+(k*67)%(w-20), ry = y+8+(k*41)%(h-40); g.moveTo(rx,ry); g.lineTo(rx-7,ry+26); } g.stroke(); }
+  E(S.a[i].e || q.e[0], x+44, y+40, 50);
+  T(L(q.l), x+80, y+50, `700 27px ${SANS}`, ink);
+  const txt = S.a[i].t.trim();
+  if (txt) { const f = fit(txt, w-32, h-84, 42, 24, 700, SANS, 1.24), top = y+76 + Math.max(0,(h-84-f.ls.length*f.z*1.24)/2); f.ls.forEach((s,k) => T(s, x+16, top + f.z*(1+k*1.24), f.font, ink)); }
+  else if (cur) T('...', x+16, y+130, `700 42px ${SANS}`, ink);
+}
+function draw({count = 8, cur = -1, door = true} = {}) {
+  const sk = SKIES[S.sky]; g.clearRect(0,0,W,H);
+  R(0,0,W,H,grad(0,1700,sk.c));
+  g.fillStyle = '#fff';
+  if (S.sky === 0 || S.sky === 3) {
+    for (let k = 0; k < (S.sky ? 70 : 16); k++) { g.globalAlpha = .4+(k%5)/8; g.beginPath(); g.arc((k*397+90)%W, 300+(k*173)%(S.sky?800:260), 2+(k%3), 0, 7); g.fill(); } g.globalAlpha = 1;
+    g.fillStyle = '#FFF3D6'; g.beginPath(); g.arc(985,300,44,-Math.PI/4,Math.PI*3/4); g.quadraticCurveTo(1015,330,985+31,300-31); g.fill();
+  } else if (S.sky === 1 || S.sky === 4) {
+    const cy = S.sky === 1 ? 300 : 400; g.fillStyle = '#FFE08A'; g.beginPath(); g.arc(970,cy,62,0,7); g.fill(); g.globalAlpha = .3; g.beginPath(); g.arc(970,cy,96,0,7); g.fill(); g.globalAlpha = 1;
+  } else {
+    g.lineWidth = 14; ['#E8604C','#F2A541','#F6DC6B','#6DBE8B','#5B9BD5'].forEach((c,k) => { g.strokeStyle = c; g.globalAlpha = .55; g.beginPath(); g.arc(560,1000,760-k*14,Math.PI,2*Math.PI); g.stroke(); }); g.globalAlpha = 1;
+  }
+  // neighbours and wires
+  const nb = S.sky === 1 ? '#3F7391' : '#22375a';
+  R(0,700,60,1100,nb); R(1024,600,56,1200,nb); for (let k = 0; k < 7; k++) { R(16,750+k*130,28,42,k%3?'#ffffff22':'#FFC96B'); R(1040,660+k*140,26,42,k%2?'#FFC96B':'#ffffff22'); }
+  g.strokeStyle = '#141c33'; g.lineWidth = 4; for (const d of [0,22]) { g.beginPath(); g.moveTo(0,390+d); g.quadraticCurveTo(540,470+d,1080,360+d); g.stroke(); }
+  // title: the year in one line
+  const by = S.name.trim() ? `${u('mine')} ${u('of')} ${S.name.trim()}` : u('mine');
+  T(by, 70, 82, `700 34px ${SANS}`, '#fff');
+  const t = fit(S.title.trim() || u('mine'), 940, 190, 92, 44, 900, SERIF, 1.2);
+  t.ls.forEach((s,k) => T(s, 70, 100 + t.z*(1+k*1.2), t.font, '#fff'));
+  // roof
+  E('🪴',190,349,64); E('🐈',300,351,60); R(700,328,130,56,'#8FA7B5'); R(700,328,40,56,'#B9CBD4');
+  R(HX,FY-14,HW,FH*4+390,grad(FY,FY+1400,['#FFC65A','#EE9433'])); R(HX-20,FY-32,HW+40,30,'#FFF3D6'); R(HX-10,FY-2,HW+20,8,'#B86518');
+  for (let k = 1; k < 4; k++) R(HX,FY+k*FH-4,HW,8,'#FFF3D6');
+  for (let i = 0; i < 8; i++) drawWindow(i, i === cur || (i < count && lit(i) && !S.hide.includes(i)), i === cur);
+  // ground floor: the open door to next year
+  const gy = FY+4*FH+12; R(HX,gy,HW,1780-gy,'#A84A24'); R(HX-16,gy-8,HW+32,18,'#FFF3D6');
+  const dx = HX+110, dw = HW-220, dy = gy+34, dh = 1780-dy;
+  slats(dx-74,dy,66,dh); slats(dx+dw+8,dy,66,dh);
+  if (door) {
+    R(dx,dy,dw,dh,grad(dy,1780,['#FFF6D8','#FFC65A']));
+    T(String(YEAR+1), W/2, dy+50, `700 36px ${SANS}`, '#8E011F', 'center');
+    const w = fit(S.word.trim() || '...', dw-60, 96, 86, 34, 900, SERIF, 1.15); w.ls.forEach((s,k) => T(s, W/2, dy+58 + (96-w.ls.length*w.z*1.15)/2 + w.z*(1+k*1.15), w.font, '#8E011F', 'center'));
+    if (S.first.trim()) { const f = fit(S.first, dw-60, 86, 36, 24, 700, SANS, 1.22); f.ls.forEach((s,k) => T(s, W/2, dy+176 + f.z*(1+k*1.22), f.font, '#1d1d1d', 'center')); }
+  } else { slats(dx,dy,dw/2-2,dh); slats(dx+dw/2+2,dy,dw/2-2,dh); }
+  // street
+  R(0,1780,W,140,'#3A1D33'); R(0,1780,W,8,'#6b3f5c');
+  if (door) { g.fillStyle = '#FFC65A55'; g.beginPath(); g.moveTo(dx,1780); g.lineTo(dx+dw,1780); g.lineTo(dx+dw+70,1920); g.lineTo(dx-70,1920); g.fill(); }
+  T('hdi.fly.dev/projects/year-house', W/2, 1880, `500 25px ${SANS}`, '#fff', 'center');
+  E('🛵',118,1782,104); E('🏮',962,1764,74); E('🌱',868,1796,56);
+}
+// part of the poster shown on a phone for each step
+const region = n => { if (n >= 1 && n <= 8) { const b = box(n-1); return [n%2 ? 0 : 540, b[1]-24, 540, 256]; } return n === 9 ? [0,0,W,660] : n === 10 ? [0,1410,W,510] : n === 0 ? [0,300,W,700] : [0,0,W,H]; };
+const wide = matchMedia('(min-width:820px)');
+let poster_opts = {};
+function preview() {
+  const n = S.step; draw(n < 11 ? {cur:n-1 < 8 ? n-1 : -1, door:n === 10 || n === 0 || S.word.trim() !== ''} : poster_opts);
+  const [x,y,w,h] = wide.matches ? [0,0,W,H] : region(n), v = $('#view'), k = w === 540 ? 2 : 1;
+  v.width = w*k; v.height = h*k; v.getContext('2d').drawImage(poster,x,y,w,h,0,0,w*k,h*k);
+}
+
+/* ---------- screens ---------- */
+const go = n => { S.step = n; save(); if (location.hash !== '#s'+n) location.hash = 's'+n; else render(); };
+const nav = (n, label = u('next'), extra = '') => `<div class="nav"><button class="ghost" data-go="${n-1}">${u('back')}</button>${extra}<button class="main" data-go="${n+1}">${label}</button></div>`;
+const field = (k, max, ph = '') => `<input type="text" id="${k}" data-k="${k}" maxlength="${max}" autocomplete="off" value="${esc(S[k])}" placeholder="${esc(ph)}">`;
+const chips = (k, list) => `<div class="row" style="margin-top:10px">${list.map(s => `<button class="chip" data-set="${k}" data-v="${esc(s)}" aria-pressed="${S[k] === s}">${s}</button>`).join('')}</div>`;
+function screen(n) {
+  if (n === 0) return `<h1 tabindex="-1">${u('h0')}</h1><p>${u('p0')}</p><label for="name">${u('name')}</label>${field('name',24)}<div class="nav"><button class="main" data-go="${S.max > 1 ? S.max : 1}">${S.max > 1 ? u('cont') : u('start')}</button></div><p class="small" style="margin-top:14px">${u('priv')}</p>`;
+  if (n <= 8) { const i = n-1, q = QS[i], a = S.a[i], cur = a.e || q.e[0], own = a.e && !q.e.includes(a.e) ? a.e : '';
+    return `<h1 tabindex="-1">${L(q.q)}</h1><p>${L(q.h)}</p><label for="t">${u('write')}</label><textarea id="t" rows="2" maxlength="${MAX}">${esc(a.t)}</textarea><p class="left" id="left">${a.t.length}/${MAX}</p>
+    <div id="starts" ${a.t ? 'hidden' : ''}><p class="small" style="margin:0 0 6px">${u('starts')}</p><div class="row">${L(q.s).map(s => `<button class="chip" data-start="${esc(s)}">${s.trim()}...</button>`).join('')}</div></div>
+    <fieldset><legend>${u('pick')}</legend><div class="emo">${q.e.map(e => `<button data-e="${e}" aria-pressed="${e === cur}">${e}</button>`).join('')}<input type="text" id="own" aria-label="${u('ownl')}" placeholder="${u('own')}" value="${esc(own)}" autocomplete="off"></div></fieldset>
+    ${nav(n, a.t.trim() ? u('next') : u('skip'))}`; }
+  if (n === 9) { const r = QS.map((q,i) => lit(i) ? `<li><span>${esc(S.a[i].e || q.e[0])}</span><span>${esc(S.a[i].t)}</span></li>` : '').join('');
+    return `<h1 tabindex="-1">${u('h9')}</h1>${r ? `<ul class="recap">${r}</ul>` : `<p>${u('none')}</p>`}<label for="title">${u('title')}</label><p class="small">${u('p9')}</p>${field('title',48)}${chips('title', L(TITLES))}
+    <fieldset class="sky"><legend>${u('sky')}</legend><div class="row">${SKIES.map((s,i) => `<button data-sky="${i}" aria-pressed="${S.sky === i}"><i style="background:linear-gradient(${s.c})"></i>${L(s.n)}</button>`).join('')}</div></fieldset>${nav(9)}`; }
+  if (n === 10) return `<h1 tabindex="-1">${u('h10')}</h1><p>${u('p10')}</p><label for="word">${u('word')}</label>${field('word',20)}${chips('word', L(WORDS))}<label for="first">${u('first')}</label>${field('first',MAX,u('firstp'))}${nav(10, u('lights'))}`;
+  return `<h1 tabindex="-1">${u('h11')}</h1><p>${u('p11')}</p><div class="nav"><button class="main" id="share">${u('share')}</button><button class="ghost" id="save">${u('save')}</button></div><p class="small" id="msg" role="status" style="margin-top:10px">${u('hold')}</p>
+    ${QS.some((q,i) => lit(i)) ? `<fieldset><legend>${u('hide')}</legend><div class="row">${QS.map((q,i) => lit(i) ? `<button class="chip" data-hide="${i}" aria-pressed="${!S.hide.includes(i)}">${esc(S.a[i].e || q.e[0])} ${L(q.l)}</button>` : '').join('')}</div></fieldset>` : ''}
+    <div class="nav"><button class="ghost" data-go="1">${u('edit')}</button><button class="ghost" id="reset">${u('reset')}</button></div>`;
+}
+let timer, blob, url;
+const makeImage = () => new Promise(done => poster.toBlob(b => { blob = b; URL.revokeObjectURL(url); url = URL.createObjectURL(b); const im = $('#shot'); im.src = url; im.alt = u('alt'); im.hidden = false; $('#view').hidden = true; done(); }, 'image/png'));
+function finish(animate) {
+  clearInterval(timer); let c = animate && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 8;
+  const frame = () => { poster_opts = {count:c, door:c >= 8}; preview(); if (c++ >= 8) { clearInterval(timer); makeImage(); } };
+  frame(); if (c <= 8 && animate) timer = setInterval(frame, 450);
+}
+function render(focus = true, animate = true) {
+  const n = S.step; clearInterval(timer); S.max = Math.max(S.max || 0, n); save();
+  document.documentElement.lang = S.lang ? 'vi' : 'en'; $('#lang').textContent = u('other'); $('#bar i').style.width = n/11*100+'%'; $('#view').setAttribute('aria-label', u('alt'));
+  $('#shot').hidden = true; $('#view').hidden = false; $('#form').innerHTML = screen(n);
+  if (n === 11) finish(animate); else preview();
+  if (focus) { scrollTo(0,0); $('h1').focus({preventScroll:true}); }
+}
+const refresh = () => { save(); preview(); };
+function answered() { const i = S.step-1, n = S.a[i].t; $('#left').textContent = `${n.length}/${MAX}`; $('#starts').hidden = n !== ''; $('.main').textContent = n.trim() ? u('next') : u('skip'); refresh(); }
+const press = (b, sel) => document.querySelectorAll(sel).forEach(x => x.setAttribute('aria-pressed', x === b));
+
+$('#lang').onclick = () => { S.lang ^= 1; render(false, false); };
+$('#form').addEventListener('input', e => { const x = e.target;
+  if (x.id === 't') { S.a[S.step-1].t = x.value.replace(/\n/g,' '); answered(); }
+  else if (x.id === 'own') { const m = [...(self.Intl?.Segmenter ? new Intl.Segmenter().segment(x.value) : x.value)].map(s => s.segment ?? s).filter(s => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(s)); if (!e.isComposing) x.value = m.at(-1) || ''; if (m.length) { S.a[S.step-1].e = m.at(-1); press(null,'[data-e]'); refresh(); } }
+  else if (x.dataset.k) { S[x.dataset.k] = x.value; document.querySelectorAll(`[data-set=${x.dataset.k}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === x.value)); refresh(); }
+});
+$('#form').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.go) go(+d.go);
+  else if (d.start) { const t = $('#t'); t.value = d.start; S.a[S.step-1].t = d.start; answered(); t.focus(); t.setSelectionRange(99,99); }
+  else if (d.e) { S.a[S.step-1].e = d.e; $('#own').value = ''; press(b,'[data-e]'); refresh(); }
+  else if (d.set) { S[d.set] = $('#'+d.set).value = d.v; press(b,`[data-set=${d.set}]`); refresh(); }
+  else if (d.sky) { S.sky = +d.sky; press(b,'[data-sky]'); refresh(); }
+  else if (d.hide) { const i = +d.hide; S.hide = S.hide.includes(i) ? S.hide.filter(x => x !== i) : [...S.hide, i]; b.setAttribute('aria-pressed', !S.hide.includes(i)); save(); finish(false); }
+  else if (b.id === 'reset') { if (d.sure) { const l = S.lang; S = fresh(); S.lang = l; go(0); } else { d.sure = 1; b.textContent = u('sure'); } }
+  else if (b.id === 'share' || b.id === 'save') {
+    if (!blob || $('#shot').hidden) { finish(false); await makeImage(); }
+    const f = new File([blob], `house-${YEAR}.png`, {type:'image/png'});
+    try {
+      if (b.id === 'share' && navigator.canShare?.({files:[f]})) return await navigator.share({files:[f]});
+      const a = document.createElement('a'); a.href = url; a.download = f.name; a.click();
+    } catch (err) { if (err.name !== 'AbortError') $('#msg').textContent = u('fail'); }
+  }
+});
+addEventListener('hashchange', () => { const n = +location.hash.slice(2); if (/^#s\d+$/.test(location.hash) && n <= 11) { S.step = n; render(); } });
+wide.addEventListener('change', () => { if (S.step < 11) preview(); });
+if (S.step) history.replaceState(null, '', '#s'+S.step);
+render(false);
+// redraw once the web fonts, Vietnamese letters included, are in
+Promise.all([`900 40px Merriweather`,`700 40px "Be Vietnam Pro"`].map(f => document.fonts.load(f, 'Aăâđêôơưếộữằ'))).then(() => render(false, false)).catch(() => {});
+}
+</script>
+</body>
+</html>
