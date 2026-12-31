@@ -75,7 +75,9 @@ cv.onpointerup=e=>{if(mode=='mini'){if(down)brd.up(cellAt(e));down=null;pts.clea
 cv.onpointercancel=e=>{down=null;tapOk=false;two=null;pts.delete(e.pointerId);brd?.cancel()};cv.oncontextmenu=e=>e.preventDefault();
 cv.addEventListener('wheel',e=>{if(mode=='mini')return;e.preventDefault();goal=null;zoomAt(Math.exp(-lim(e.deltaY,-120,120)*.002),e.clientX,e.clientY);look()},{passive:false});
 // the + and - buttons, and 0 to see the whole land again
-function zoom(v){if(v){goal={...nav,k:lim((goal?.k??nav.k)*1.5**v,.75,kmax()),r:spin().rotation.y}}else{const r=spin().rotation;r.y=Math.atan2(Math.sin(r.y),Math.cos(r.y));goal={x:0,z:0,k:1,a:0,r:0}}if(calm)glide(1)}
+function zoom(v){if(v){goal={...nav,k:lim((goal?.k??nav.k)*1.5**v,.75,kmax()),r:goal?.r??spin().rotation.y}}else{const r=spin().rotation;r.y=Math.atan2(Math.sin(r.y),Math.cos(r.y));goal={x:0,z:0,k:1,a:0,r:0}}if(calm)glide(1)}
+// the round arrows, for a mouse: an eighth of a turn around the middle of the view
+function spinBy(v){const g=goal??{...nav,r:spin().rotation.y},a=v*Math.PI/4,c=Math.cos(a),n=Math.sin(a);goal={...g,x:g.x*c+g.z*n,z:g.z*c-g.x*n,r:g.r+a};if(calm)glide(1)}
 function glide(f){const o=spin();let m=0;for(const k of['x','z','k','a']){m=Math.max(m,Math.abs(goal[k]-nav[k]));nav[k]+=(goal[k]-nav[k])*f}m=Math.max(m,Math.abs(goal.r-o.rotation.y));o.rotation.y+=(goal.r-o.rotation.y)*f;if(m<.002||f==1)goal=null;look()}
 let raf=0,on=true,last=0,skip=0;function frame(t){raf=requestAnimationFrame(frame);const dt=Math.min(60,t-last);if(dt<30&&!down&&!pts.size&&!goal&&!fx.length&&!queue.length&&!(mode=='mini'&&brd.busy))return;last=t;// about 30 frames a second at rest, to spare the battery
 if(mode=='mini'){U.uTime.value=calm?0:t/1000;brd.tick(t);V.render();return}
@@ -90,4 +92,4 @@ if(!calm){U.uTime.value=t/1000;for(const q of live)if(q?.userData.heads&&!q.user
 step(calm?0:t/1000);V.render()}
 const go=()=>{const want=on&&!document.hidden;if(want&&!raf){last=performance.now();raf=requestAnimationFrame(frame)}else if(!want&&raf){cancelAnimationFrame(raf);raf=0}};
 document.addEventListener('visibilitychange',go);new ResizeObserver(()=>cam()).observe(box);go();
-return{show,month,one,board,react,stir,zoom,nav,active(v){on=v;go()},offset(x,y){if(x!=off.x||y!=off.y){off={x,y};cam()}},info:()=>({...V.r.info.render,mode,left:queue.length}),V}}
+return{show,month,one,board,react,stir,zoom,spinBy,nav,active(v){on=v;go()},offset(x,y){if(x!=off.x||y!=off.y){off={x,y};cam()}},info:()=>({...V.r.info.render,mode,left:queue.length}),V}}
