@@ -1,5 +1,5 @@
 // Shared by the browser and the server (tools/river.js), so both turn the same list of changes into the same data.
-// The data is Poker God's own saved data (pt2_* keys) plus a few extra fields it ignores.
+// The data keeps Poker God's shape (pt2_* keys) plus a few extra fields, so its history can be imported as it is.
 (function (root) {
   const WINS = ['fair-win', 'lucky-win', 'won'], LOSSES = ['fair-lost', 'bad-beat', 'lost'];
   const isPlayed = h => !!h.played || !!h.isVPIP || WINS.includes(h.result) || LOSSES.includes(h.result);
@@ -40,6 +40,10 @@
       }
     } else if (op.t === 'session') {
       patchSession(s => ({ ...s, ...p.patch, id: s.id, hands: s.hands }));
+    } else if (op.t === 'import') { // server only: past sessions from Poker God, never replacing anything
+      const have = new Set(d.pt2_sessions.map(s => s.id));
+      d.pt2_sessions = [...d.pt2_sessions, ...p.sessions.filter(s => !have.has(s.id))].sort((a, b) => (b.dateMs || b.id) - (a.dateMs || a.id));
+      if (!d.pt2_hands.length) d.pt2_hands = p.hands;
     } else if (op.t === 'set') {
       d.ri = { ...(d.ri || {}), ...p.patch };
     }

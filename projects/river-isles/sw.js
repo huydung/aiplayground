@@ -1,5 +1,5 @@
 // Fresh files when online, the last good copy when the connection drops or is slow. Never touches /api.
-const C='river-isles-1';
+const C='river-isles-2';
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!='GET'||u.pathname.startsWith('/api/')||(u.origin==location.origin?!u.pathname.startsWith('/projects/river-isles/'):!/fonts\.g/.test(u.host)))return;

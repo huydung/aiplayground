@@ -1,0 +1,15 @@
+name: River Isles nightly backup
+
+# 21:00 UTC is 4:00 in Hanoi. The call wakes the server, which copies its files to the private backup repo.
+on:
+  schedule:
+    - cron: '0 21 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -sS --fail-with-body --retry 4 --retry-delay 30 --max-time 120 -X POST https://hdi.fly.dev/api/river/backup

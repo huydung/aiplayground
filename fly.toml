@@ -11,6 +11,9 @@ primary_region = 'sin'
 [env]
   # Piano Practice Room: where song files are committed (private repo). The token is a secret.
   PIANO_SONGS_REPO = 'huydung/piano-songs'
+  # River Isles: nightly backup folder in the same private repo, because the token above only opens that repo
+  RIVER_BACKUP_REPO = 'huydung/piano-songs'
+  RIVER_BACKUP_DIR = 'river-isles'
 
 [processes]
   app = 'node server.js'

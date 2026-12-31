@@ -173,6 +173,6 @@ router.get('/snapshots/:id', requireAuth, (req, res) => {
 });
 
 module.exports = router;
-// Shared with tools/river.js, which uses the same accounts and data
+// Shared with tools/river.js, which can import a Poker God account's sessions
 module.exports.requireAuth = requireAuth;
 module.exports.initSchema = initSchema;
