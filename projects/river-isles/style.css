@@ -65,3 +65,12 @@ input[type=range]{accent-color:var(--violet);padding:0;border:0;background:none}
 .seeds .got svg{fill:#ffc94d;stroke:#d8912e;stroke-dasharray:none}.seeds .got .shine{display:inline;stroke:#fff3c4;stroke-width:2;stroke-linecap:round;fill:none}
 .seeds .new{animation:seedpop .7s cubic-bezier(.3,1.7,.5,1) both}@keyframes seedpop{0%{transform:translateY(-16px) scale(.2)}100%{transform:none}}@media(prefers-reduced-motion:reduce){.seeds .new{animation:none}}
 #ui:has(.pickbar) .seeds{display:none}@media(max-aspect-ratio:1/1){.seeds{left:8px;bottom:calc(62% + 62px);padding:5px 10px}.seeds i{width:15px;height:18px}}
+/* the chart of all starting hands: the panel is wide so every hand is easy to hit */
+.nav button{font-size:14px}
+@media(min-aspect-ratio:1/1){.side.chart{width:min(58vw,720px)}#ui:has(.chart) .on3d{max-width:calc(100% - min(58vw,720px) - 28px)}}
+.chart .grid{display:grid;grid-template-columns:repeat(13,1fr);grid-auto-rows:minmax(29px,1fr);gap:3px;flex:1 0 auto}
+.grid button{min-height:0;min-width:0;padding:0;border-radius:8px;box-shadow:none;font-size:clamp(10.5px,1.5vw,15px)}
+.grid .sel{outline:3px solid var(--deep);outline-offset:0;z-index:1;position:relative}
+.t0{background:#e8e1ee}.t1{background:#c5dcf6}.t2{background:#b4e3bd}.t3{background:#ffe17d}.t4{background:#ffb877}.t5{background:#ff94a4}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}.legend span{display:flex;gap:5px;align-items:center}.legend i{width:15px;height:15px;border-radius:4px}
+@media(max-aspect-ratio:1/1){#ui:has(.chart) .zoom{bottom:calc(64% + 8px)}.side.chart{max-height:64%;gap:7px}.chart h1{font-size:20px}}

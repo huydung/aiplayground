@@ -1,7 +1,7 @@
 import * as Sync from './sync.js';
 import {makeView} from './view.js';
 import * as L from './land.js';import {nameOf} from './isle.js';
-import {strength} from './strength.js';import {MOODS,SEASONS} from './palette.js';
+import {strength} from './strength.js';import {ALL} from './hands.js';import {MOODS,SEASONS} from './palette.js';
 const R=globalThis.Rules,$=q=>document.querySelector(q),ui=$('#ui'),box=$('#world');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const RANKS=[...'AKQJT98765432'],SUITS=[['♠','spades'],['♥','hearts'],['♦','diamonds'],['♣','clubs']],POS=['UTG','MP','CO','BTN','SB','BB'],ST=[['preflop','Before the flop'],['flop','Flop'],['turn','Turn'],['river','River']];
@@ -9,7 +9,7 @@ const RESULTS=[['fair-win','Fair win'],['lucky-win','Lucky win'],['fair-lost','F
 const TOKENS=[['fold','Good fold','🛡️'],['call','Good call','💎'],['value','Max value','👑'],['bluff','Good bluff','🎭'],['other','Other','🎉']];
 const r10=r=>r=='T'?'10':r,signed=n=>(n>0?'+':'')+n,num=v=>parseFloat(v)||0,count=(n,w)=>n+' '+w+(n==1?'':'s');
 const label=k=>k?r10(k[0])+' '+r10(k[1])+(k[2]=='s'?' suited':k[2]=='o'?' offsuit':''):'Cards not noted';
-const S={scr:'land',cards:[],rank:null,peek:0,say:null,last:null,modal:null,tab:'hands',month:null,sid:null,replay:null,street:'preflop',draft:null};
+const S={scr:'land',cards:[],rank:null,peek:0,say:null,last:null,modal:null,tab:'hands',month:null,sid:null,hand:'AA',sad:false,cpos:null,replay:null,street:'preflop',draft:null};
 const D=()=>Sync.data(),hands=()=>D().pt2_hands||[],sessions=()=>D().pt2_sessions||[],disc=()=>Array.isArray(D().pt2_disc)?D().pt2_disc:[];
 const ri=()=>({n:6,seat:2,players:[],...(D().ri||{})});
 // my distance from the button: 0 BTN, 1 SB, 2 BB, then UTG, MP…, CO
@@ -27,7 +27,7 @@ const cardB=(c,a,cls='',hide)=>!c?`<button class="pc none ${cls}" ${a} aria-labe
 const quickCards=()=>S.cards.length==2?S.cards:[null,null],half=()=>S.cards.length==1||!!S.rank;
 const handLine=h=>`${label(L.keyOf(h))}`;
 const resName=h=>({'fair-win':'Fair win','lucky-win':'Lucky win',won:'Fair win','fair-lost':'Fair loss',lost:'Fair loss','bad-beat':'Bad beat',fold:'Folded',skip:'Folded before the flop'}[h.result]||'Folded before the flop');
-const nav=on=>`<div class="g ${on=='land'?'g4':'g3'}">${[['land','Tonight'],['world','My isles'],['more','More']].map(([k,t])=>`<button data-a="go" data-v="${k}" class="${k==on?'on':''}">${t}</button>`).join('')}${on=='land'?`<button data-a="end" ${hands().length?'':'disabled'}>End</button>`:''}</div>`;
+const nav=on=>`<div class="g nav ${on=='land'?'g5':'g4'}">${[['land','Tonight'],['world','My isles'],['chart','Spirits'],['more','More']].map(([k,t])=>`<button data-a="go" data-v="${k}" class="${k==on?'on':''}">${t}</button>`).join('')}${on=='land'?`<button data-a="end" ${hands().length?'':'disabled'}>End</button>`:''}</div>`;
 // ---- screens
 // ten seed places that fill up: the patch the next seeds go to. The newest seeds pop in
 const SEED='<svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 1.5C14.5 6 18 10.5 18 15a8 7.5 0 0 1-16 0C2 10.5 5.5 6 10 1.5Z"/><path class="shine" d="M7 9.5c-1.5 2-2.2 3.6-2.2 5.3"/></svg>';
@@ -88,6 +88,16 @@ const monthName=m=>new Date(m+'-15').toLocaleDateString('en',{month:'long',year:
 const day=s=>new Date(s.dateMs||s.firstTs||s.id).toLocaleDateString('en',{weekday:'short',day:'numeric',month:'short'});
 function worldScreen(){const M=months();if(!M.length)return`<div class="say"><h2>No isles yet</h2><p>Finish a session and its land appears here.</p></div><section class="panel side"><h1>My isles</h1><p>Each session becomes one land. Every month is its own country.</p>${nav('world')}</section>`;if(!M.includes(S.month))S.month=M.at(-1);const L_=inMonth(S.month),i=M.indexOf(S.month),tot=L_.reduce((a,s)=>a+num(s.pnl),0);
 return`<section class="panel side"><div class="row between"><button data-a="month" data-v="${M[i-1]||''}" ${i?'':'disabled'} aria-label="Earlier month">‹</button><h2>${monthName(S.month)}</h2><button data-a="month" data-v="${M[i+1]||''}" ${M[i+1]?'':'disabled'} aria-label="Later month">›</button></div><p>${count(L_.length,'session')}, ${signed(tot)} in total. Tap a land to visit it.</p>${L_.slice().reverse().map(s=>`<button class="item" data-a="visit" data-v="${s.id}"><span class="grow" style="flex:1">${day(s)}<br><span class="muted">${count((s.hands||[]).length,'hand')}, ${SEASONS[R.seasonOf(num(s.pnl))].toLowerCase()}${s.mood?', '+MOODS[s.mood]?.[0].toLowerCase():''}</span></span><b>${signed(num(s.pnl))}</b></button>`).join('')}${nav('world')}</section>`}
+// ---- every starting hand: coloured by the opening tip for a position, with its spirit in 3D beside it
+const TIER=['Fold','Speculative','Playable','Strong','Premium','Monster'],chartPos=()=>S.cpos||posOf(ri().seat,ri().n);
+const tierOf=(k,pos)=>strength({rank:k[0],suit:'♠'},{rank:k[1],suit:k[2]=='s'?'♠':'♥'},pos,200,0)[1];
+function chartScreen(){const pos=chartPos(),t=tierOf(S.hand,pos),i=ALL.indexOf(S.hand);
+return`<div class="say on3d"><h2>${esc(nameOf(S.hand))}</h2><p><b>${label(S.hand)}</b>${S.hand[2]?'':', a pair'}. ${TIER[t]} from ${pos}.</p><p class="muted" role="status">${esc(S.say?.b||(view?'Tap it, drag to turn it, pinch to zoom.':'No 3D on this device.'))}</p></div>
+<section class="panel side chart" aria-label="Opening hands"><div class="row between"><h1>Opening hands</h1><button data-a="go" data-v="land">Back to the land</button></div>
+<div class="g g6">${POS.map(p=>`<button data-a="cpos" data-v="${p}" class="${p==pos?'on':''}" aria-pressed="${p==pos}">${p}</button>`).join('')}</div>
+<div class="grid">${ALL.map(k=>{const q=tierOf(k,pos);return`<button data-a="hand" data-v="${k}" class="t${q} ${k==S.hand?'sel':''}" aria-pressed="${k==S.hand}" aria-label="${label(k)}, ${TIER[q]}, ${esc(nameOf(k))}">${k}</button>`}).join('')}</div>
+<div class="legend">${TIER.map((n,q)=>`<span><i class="t${q}"></i>${n}</span>`).reverse().join('')}</div>
+<div class="g g4"><button data-a="hand" data-v="${ALL[(i+168)%169]}">‹ Previous</button><button data-a="mind" data-v="" class="${S.sad?'':'on'}" aria-pressed="${!S.sad}">Lively</button><button data-a="mind" data-v="1" class="${S.sad?'on':''}" aria-pressed="${S.sad}">Sad</button><button data-a="hand" data-v="${ALL[(i+1)%169]}">Next ›</button></div></section>`}
 function sessionScreen(){const s=sessions().find(x=>x.id===S.sid);if(!s)return worldScreen();const hs=s.hands||[],k=S.replay??hs.length,nt=L.nightOf(hs.slice(0,k)),se=R.seasonOf(num(s.pnl)),p=R.piecesOf(num(s.pnl)),h=hs[k-1];
 return`<div class="say"><h2>${esc(S.say?.t||(k<hs.length?(h?`Hand ${h.num}: ${label(L.keyOf(h))}`:'The empty land'):`${SEASONS[se]}, ${signed(num(s.pnl))}`))}</h2><p>${esc(S.say?.b||(k<hs.length?(h?resName(h):'Before the first hand'):`${p?count(p,s.pnl>0?'coin':'gravestone')+'. ':''}${s.mood?'You felt '+MOODS[s.mood][0].toLowerCase()+'.':''}`))}</p></div>
 <section class="panel side"><div class="row between"><h1>${day(s)}</h1><button data-a="go" data-v="world">All isles</button></div><p>${count(hs.length,'hand')}, ${s.played??0} played, ${count(nt.awake,'spirit')} awake${nt.sad?`, ${nt.sad} sad`:''}.</p>
@@ -115,12 +125,13 @@ ui.addEventListener('focusout',()=>setTimeout(()=>late&&!typing()&&render(),400)
 function render(){if(!acting&&typing()){late=true;return}late=false;if(!Sync.signedIn()||S.login){paint(loginScreen(),'login');box.classList.remove('off');view?.active(true);view?.show([]);return}
 if(!Sync.ready()&&!hands().length&&!Sync.status().n){paint(`<div class="modal"><div class="sheet" style="width:auto"><h2>${Sync.status().problem?'Cannot reach the server':'Opening your isles'}</h2><p>${Sync.status().problem?'Trying again. You can also start without it, and your hands are kept on this phone.':'One moment.'}</p>${Sync.status().problem?'<button class="go" data-a="offline">Start anyway</button>':''}</div></div>`,'load');if(!S.offline)return}
 const flat=S.scr=='play'||S.scr=='more';box.classList.toggle('off',flat);view?.active(!flat);
-let h=S.scr=='play'?playScreen():S.scr=='more'?moreScreen():S.scr=='world'?worldScreen():S.scr=='session'?sessionScreen():landScreen();
+let h=S.scr=='play'?playScreen():S.scr=='more'?moreScreen():S.scr=='world'?worldScreen():S.scr=='chart'?chartScreen():S.scr=='session'?sessionScreen():landScreen();
 if(S.scr=='land'&&!miniOn()){const nt=L.nightOf(hands());h+=seedHud(nt,hands().find(x=>x.id===S.last))}
 if(view&&!flat&&!S.modal&&!(S.scr=='land'&&miniOn()))h+=`<div class="zoom"><button data-a="zoom" data-v="1" aria-label="Closer">+</button><button data-a="zoom" data-v="-1" aria-label="Further away">−</button><button data-a="zoom" data-v="0">Whole view</button></div>`;
 if(S.modal)h+=S.modal.k=='end'?endModal():S.modal.k=='card'?cardModal():S.modal.k=='stack'?stackModal():tokenModal();paint(h,S.scr);
 if(!view||flat)return;const w=innerWidth,hh=innerHeight,p=ui.querySelector('.side');if(p){if(w>hh)view.offset(p.offsetWidth/w,0);else view.offset(0,p.offsetHeight/hh)}
-if(S.scr=='world'){view.month(S.month?inMonth(S.month).map(s=>({...s,hands:s.hands||[],pnl:num(s.pnl)})):[])}
+if(S.scr=='chart')view.one(S.hand,S.sad);
+else if(S.scr=='world'){view.month(S.month?inMonth(S.month).map(s=>({...s,hands:s.hands||[],pnl:num(s.pnl)})):[])}
 else if(S.scr=='session'){const s=sessions().find(x=>x.id===S.sid);if(s){const hs=s.hands||[],k=S.replay??hs.length;view.show(hs.slice(0,k),k<hs.length||S.replaying?{}:{season:R.seasonOf(num(s.pnl)),mood:s.mood||'calm',pnl:num(s.pnl)})}}
 else if(miniOn())view.board(mini,Math.min(1,hands().length/40));else view.show(hands())}
 function paint(h,scr){if(h===lastHtml)return;const f=document.activeElement,sel=f&&ui.contains(f)?f.dataset.f?`[data-f="${f.dataset.f}"]`:f.dataset.m?`[data-m="${f.dataset.m}"]`:f.id?'#'+f.id:f.name?`[name="${f.name}"]`:f.dataset.a?`[data-a="${f.dataset.a}"][data-v="${CSS.escape(f.dataset.v??'')}"]`:null:null,val=f?.value,typing=f&&/INPUT|TEXTAREA/.test(f.tagName)&&f.type!='range',tops=scr==lastScr?[...ui.querySelectorAll('.panel,.sheet')].map(e=>e.scrollTop):[];const cur=typing&&f.type!='number'?[f.selectionStart,f.selectionEnd]:null;const keep=typing&&!f.dataset.f&&!f.dataset.m?val:null;const pw=ui.querySelector('[name=p]')?.value;
@@ -163,7 +174,7 @@ untoken(){const t=disc().at(-1);if(t)Sync.commit(['untoken',{id:t.id}]);S.modal=
 end(){S.fresh=true;S.modal={k:'end',won:true,pnl:'',mood:null,note:''}},won(v){S.modal.won=!!v},mood(v){S.modal.mood=v},close(){S.modal=null},
 editses(){S.fresh=true;const s=sessions().find(x=>x.id===S.sid);S.modal={k:'end',sid:s.id,won:num(s.pnl)>=0,pnl:String(Math.abs(num(s.pnl))),mood:s.mood||null,note:s.note||''}},
 finish(){const m=S.modal,pnl=(m.won?1:-1)*num(m.pnl)||0;if(m.sid)Sync.commit(['session',{sid:m.sid,patch:{pnl,mood:m.mood,note:m.note.trim()||null}}]);else{const at=Date.now();Sync.commit(['end',{pnl,mood:m.mood,note:m.note.trim()||null,at,date:new Date(hands()[0]?.ts||at).toLocaleDateString()}]);S.sid=sessions()[0].id;S.month=monthKey(sessions()[0]);S.scr='session';S.replay=null;S.last=null;toast('Session saved')}S.modal=null;S.say=null},
-go(v){go(v)},tab(v){S.tab=v},month(v){S.month=v},visit(v){S.sid=sessions().find(s=>String(s.id)===v)?.id;S.replay=null;S.say=null;S.scr='session'},
+go(v){go(v)},hand(v){S.hand=v;S.say=null},cpos(v){S.cpos=v},mind(v){S.sad=!!v;S.say=null},tab(v){S.tab=v},month(v){S.month=v},visit(v){S.sid=sessions().find(s=>String(s.id)===v)?.id;S.replay=null;S.say=null;S.scr='session'},
 replay(){if(S.timer){stopReplay();return}const s=sessions().find(x=>x.id===S.sid),n=(s.hands||[]).length;S.say=null;if((S.replay??n)>=n)S.replay=0;S.replaying=true;S.timer=setInterval(()=>{S.replay++;if(S.replay>=n){S.replay=null;stopReplay()}render()},620)},
 addp(){const P=ri().players,names=$('#names').value.split(',').map(x=>x.trim().slice(0,30)).filter(x=>x&&!P.some(p=>p.name.toLowerCase()==x.toLowerCase()));if(!names.length)return;$('#names').value='';Sync.commit(['set',{patch:{players:[...P,...names.map(name=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,here:false}))]}}])},
 here(v){const P=ri().players.map(p=>p.id==v?{...p,here:!p.here}:p),n=P.filter(p=>p.here).length+1;Sync.commit(['set',{patch:{players:P,...(n>1?{n:Math.min(10,n),seat:Math.min(ri().seat,Math.min(10,n)-1)}:{})}}])},
@@ -189,7 +200,7 @@ function onItem(k,name){const m=S.scr=='session'&&sessions().find(x=>x.id===S.si
 function boot(){const d=Sync.draft.get();if(d?.d){S.draft=withActs(d.d);S.street=d.street;S.from=d.from=='land'?'land':'more';S.scr='play'}}
 addEventListener('resize',()=>render());
 Sync.onChange(render);
-try{view=makeView(box,{onSpot,onItem,onLand:id=>{S.sid=id;S.replay=null;S.say=null;S.scr='session';render()}})}catch(e){console.error(e);toast('No 3D on this device. Recording still works.')}
+try{view=makeView(box,{onSpot,onItem,onOne:b=>{S.say={b};render()},onLand:id=>{S.sid=id;S.replay=null;S.say=null;S.scr='session';render()}})}catch(e){console.error(e);toast('No 3D on this device. Recording still works.')}
 // loaded apart: if the mini game fails to load or start, recording goes on without it
 if(view)import('./board.js').then(m=>{mini=m.makeBoard({change:render,best:()=>num(ri().mini?.best),over:r=>Sync.commit(['set',{patch:{mini:r}}])});render()}).catch(e=>console.error('mini game',e));
 Sync.start();if(Sync.signedIn())boot();render();
