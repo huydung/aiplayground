@@ -9,7 +9,10 @@ const J=(u,m,b,h)=>fetch(B+u,{method:m,headers:{'content-type':'application/json
 globalThis.Rules=(await import('./rules.js')).default;
 {const{strength:S}=await import('./strength.js'),{ALL}=await import('./hands.js'),L=await import('./land.js'),c=k=>[{rank:k[0],suit:'a'},{rank:k[1],suit:k[2]=='s'?'a':'b'}];
 const pct=p=>+(ALL.reduce((a,k)=>a+(S(...c(k),p)[1]?k[2]=='s'?4:k[2]?12:6:0),0)/13.26).toFixed(1);assert.deepEqual(['UTG','MP','CO','BTN','SB','BB'].map(pct),[12.1,16,24.9,40.9,47.8,24.9]);
-const fold=(k,position,rule)=>L.seedsOf({card1:c(k)[0],card2:c(k)[1],position,rule,result:'skip',isVPIP:false});assert.deepEqual([fold('32s','BTN',2),fold('32s','BTN',3),fold('55','UTG',3),fold('55','MP',3)],[1,3,3,1])}
+const fold=(k,position,rule)=>L.seedsOf({card1:c(k)[0],card2:c(k)[1],position,rule,result:'skip',isVPIP:false});assert.deepEqual([fold('32s','BTN',2),fold('32s','BTN',3),fold('55','UTG',3),fold('55','MP',3)],[1,3,3,1])
+// a tap on the land shows the hands behind it: every spot that is not empty names exactly the hands that made it
+const hs=Array.from({length:60},(_,i)=>{const[card1,card2]=c(ALL[i*37%169]),p=i%6==4;return{id:i,card1,card2,position:'CO',rule:i<20?undefined:3,isVPIP:p,result:p?'fair-win':'skip',playRating:p?[1,3,5][(i-4)/6%3]:null}}),nt=L.nightOf(hs),K=i=>L.keyOf(hs[i]);
+assert(nt.grown>3&&nt.sad);nt.cells.forEach(s=>s.k=='meadow'||assert.deepEqual(s.ids.map(K),s.seeds||s.from||[s.key]))}
 try{await up();
 assert.equal((await J('river/status','GET')).b.set,false);assert.equal((await J('river/setup','POST',{password:'abc'})).s,400);
 const {b:{token}}=await J('river/setup','POST',{password:'secret1'}),t={'x-river-token':token};

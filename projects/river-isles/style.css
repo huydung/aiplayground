@@ -27,7 +27,8 @@ input,textarea{width:100%;border:0;border-radius:0;background:#fff;color:var(--i
 .muted{color:var(--mute);font-size:14px}.small{font-size:14px}
 .say{position:absolute;left:14px;top:14px;max-width:min(52vw,420px);border-left:5px solid var(--pink);clip-path:var(--cut);background:rgba(28,25,34,.94);padding:10px 14px}
 @media(max-aspect-ratio:1/1){.say{right:14px;max-width:none}}
-.say h2{font-size:19px}
+.say h2{font-size:19px}.say:has(.made){display:flex;flex-direction:column;gap:8px;width:min(52vw,400px);max-height:calc(100% - 92px)}.made{overflow:auto;display:grid;gap:5px}
+@media(max-aspect-ratio:1/1){.say:has(.made){width:auto;max-height:36%}#ui:has(.made) .zoom{display:none}}
 .pickbar{position:absolute;left:14px;bottom:14px;background:rgba(28,25,34,.95);padding:12px;display:grid;gap:8px;width:calc(100% - clamp(330px,41vw,430px) - 28px)}
 @media(max-aspect-ratio:1/1){.pickbar{width:auto;right:14px;bottom:auto;top:92px}}
 .pickbar button{line-height:1.2;padding:8px 5px}.pickbar button span{display:block;font-weight:600;font-size:13px}
@@ -45,11 +46,12 @@ input,textarea{width:100%;border:0;border-radius:0;background:#fff;color:var(--i
 .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.top .grow{flex:1}
 table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:6px 5px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}td:first-child,th:first-child{text-align:left}
 .item{display:flex;flex:none;gap:12px;align-items:center;width:100%;text-align:left;background:var(--raised);min-height:58px;padding:0 12px 0 0;font-weight:600}.item:not(:has(.tag)){padding:8px 12px}.item small{color:var(--mute);font-size:13px}
-/* won: filled green, lost: filled orange, not played: thin, grey and empty */
+/* the square: green won, orange lost, grey fold. The row: how well he played, dark grey (Terrible) to white (Perfect); no rating = outline only */
 .tag{align-self:stretch;flex:none;width:62px;display:grid;place-content:center;text-align:center;font-size:13px;font-weight:800;line-height:1.15;text-transform:uppercase}.tag b{font-size:20px;line-height:1}
-.won .tag{background:var(--won);color:var(--ink)}.lost .tag{background:var(--lost);color:var(--ink)}.item.won{background:#24463a}.item.lost{background:#4b2c2a}
-.item.out{min-height:38px;background:none;color:var(--mute);box-shadow:inset 0 -1px 0 var(--key)}.out .tag{font-weight:600;font-size:12px}.out .tag b{display:none}.item.out>span>b{font-weight:600}
-@media(hover:hover){.item:not(:disabled):hover{background:var(--key);color:#fff}}
+.won .tag{background:var(--won);color:var(--ink)}.lost .tag{background:var(--lost);color:var(--ink)}.q0{background:none;box-shadow:inset 0 0 0 2px var(--key)}.q1{background:#34343a;color:#fff}.q2{background:#55555c;color:#fff}.q3{background:#a6a6ac;color:var(--ink)}.q4{background:#d4d4d8;color:var(--ink)}.q5{background:#fff;color:#000}
+.item:is(.q1,.q2,.q3,.q4,.q5) :is(small,.muted){color:inherit}
+.item.out{min-height:38px;background:none;color:var(--mute);box-shadow:inset 0 -1px 0 var(--key)}.out .tag{background:#4a4654;color:#d9d5e0;font-weight:700;font-size:12px}.out .tag b{display:none}.item.out>span>b{font-weight:600}
+@media(hover:hover){.item:not(:disabled,.won,.lost):hover{background:var(--key);color:#fff}.item:is(.won,.lost):not(:disabled):hover{outline:3px solid var(--teal);outline-offset:-3px}}
 .tally{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:14px}.tally b{font-size:18px}.tally .won{color:var(--won)}.tally .lost{color:var(--lost)}.tally .out{color:var(--mute)}
 .modal{position:absolute;inset:0;background:rgba(18,16,21,.72);display:grid;place-items:center;padding:14px;overflow:auto}
 .sheet{background:var(--panel);border-top:5px solid var(--pink);padding:18px;display:grid;gap:12px;width:min(620px,100%);max-height:100%;overflow:auto}
