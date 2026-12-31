@@ -29,7 +29,13 @@ export const growing=c=>{let b=-1;c.forEach((s,i)=>{if(s.k=='seeds'&&(b<0||s.n>c
 export const seatCell=(c,pos)=>{const[dx,dz]=dir(pos);let b=-1,bs=-1e9;CELLS.forEach((s,i)=>{if(c[i].k!='meadow')return;const dot=(s.x*dx+s.z*dz)/s.d,v=dot*3+s.ring*.35;if(v>bs){bs=v;b=i}});return b};
 export const freeCell=c=>{let b=-1,bs=1e9;CELLS.forEach((s,i)=>{if(c[i].k!='meadow')return;const v=s.ring*.6+((i*7919)%101)/60;if(v<bs){bs=v;b=i}});return b};
 // ---- building one spot
-const blade=(x,y,z,c,h)=>mesh(new T.SphereGeometry(1,5,4).scale(.05,h*.62,.05).translate(0,h*.45,0),c,[x,y,z],1,[rr(-.3,.3),R()*3,rr(-.3,.3)],{sway:.5});
+// grass: tufts of thin bent blades, 3 triangles each, all of one spot in one mesh; darker at the root, light at the tip
+const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+function tufts(y,{n=30,blades=7,h=1,w=1,hole=0,white}){const P=[],C=[],I=[],pal=(white?[['#c3d6cf','#ffffff']]:[['#74b653','#c4ea78'],['#86c25a','#e2f291'],['#63a850','#a9dc6c']]).map(q=>q.map(rgb));
+for(let i=0;i<n;i++){const a=R()*6.283,d=hole+(.87-hole)*Math.sqrt(R()),x=Math.cos(a)*d,z=Math.sin(a)*d,H=h*rr(.17,.33),[lo,hi]=pal[R()*pal.length|0];
+for(let k=0;k<blades;k++){const t=k/blades*6.283+rr(-.5,.5),q=rr(.02,.07),bx=x+Math.cos(t)*q,bz=z+Math.sin(t)*q,l=H*rr(.65,1.1),out=l*rr(.25,.75),W=w*rr(.016,.026),sx=-Math.sin(t)*W,sz=Math.cos(t)*W,o=P.length/3,mx=bx+Math.cos(t)*out*.35,mz=bz+Math.sin(t)*out*.35;
+P.push(bx-sx,0,bz-sz,bx+sx,0,bz+sz,mx-sx*.8,l*.6,mz-sz*.8,mx+sx*.8,l*.6,mz+sz*.8,bx+Math.cos(t)*out,l,bz+Math.sin(t)*out);const m=lo.map((v,j)=>v+(hi[j]-v)*.55);C.push(...lo,255,...lo,255,...m,255,...m,255,...hi,255);I.push(o,o+1,o+3,o,o+3,o+2,o+2,o+3,o+4)}}
+const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(P.map((_,i)=>i%3==1?1:0),3));g.setIndex(I);const m=mesh(g,white?'white':'#86c25a',[0,y-.01,0],1,[0,0,0],{sway:.4,pat:8});g.attributes.aLit.array.set(C);return m}
 const flower=(x,y,z,c,k=1)=>[cap('leaf',[x,y,z],[x,y+.16*k,z],.018*k,{sway:.45}),ell(c,[x,y+.2*k,z],[.075*k,.05*k,.075*k],[0,0,0],{sway:.1})];
 const shore=()=>[mesh(hexa(1.72,-.36,-.325,.01),'#404040',[0,0,0],1,[0,0,0],{pat:5}),mesh(hexa(1.36,-.36,-.305,.01),'#a8a8a8',[0,0,0],1,[0,0,0],{pat:5})];
 const pond=s=>['ATs','88'].includes(s.key);
@@ -40,7 +46,7 @@ if(i<0){for(let k=0;k<5;k++)t.add(cap('wood',[Math.cos(k*1.257)*.34,.64,Math.sin
 if(big>.6)t.add(mesh(box(.42,ht+.42,.12),em('#c4f0f6',.45),[0,ht/2-.12,.87]),ell(em('#ffffff',.6),[-.18,-.26,1.0],[.2,.13,.16]),ell(em('#ffffff',.6),[.16,-.28,1.02],[.22,.13,.16]));
 if(big>.3)for(let k=0;k<5;k++){const a=k*1.26+.6;t.add(ell('rock',[Math.cos(a)*.9,rr(.05,ht*.6),Math.sin(a)*.9],[rr(.2,.34),rr(.18,.3),rr(.2,.3)]))}
 if(lose)t.add(mesh(hexa(.62,ht+.04,ht+.17,.06),'sand'),ell('#8fd06a',[.62,ht+.11,.45],[.15,.025,.12]),ell('#8fd06a',[-.58,ht+.11,-.35],[.15,.025,.12]));
-else for(let k=0;k<(o.lite?5:24);k++){const a=R()*6.3,d=Math.sqrt(R())*.82;if(d>.3||s.k=='meadow')t.add(blade(Math.cos(a)*d,y,Math.sin(a)*d,big>.6?'white':R()<.5?'#8cc95a':'#d2e87e',rr(.13,.25)*(o.lite?1.5:1)))}
+else t.add(tufts(y,{...(o.lite?{n:9,blades:4,w:2.4,h:1.3}:{}),hole:s.k=='meadow'?0:s.k=='seeds'?.72:.34,white:big>.6}));
 if(!lose&&!o.lite)for(let k=0;k<2;k++){const a=R()*6.3;t.add(...flower(Math.cos(a)*.74,y,Math.sin(a)*.74,['#ff9db4','white','gold'][(i+k)%3]))}
 if(s.k=='seeds'){const n=s.sum;t.add(ell('#a9745a',[0,y,0],[.4,.13,.4]));for(let k=0;k<NEED;k++){const a=k*.628+.5;t.add(k<n?ell('gold',[Math.cos(a)*.64,y+.09,Math.sin(a)*.64],[.1,.14,.1]):mesh(new T.TorusGeometry(.075,.022,5,10),'cream',[Math.cos(a)*.64,y+.03,Math.sin(a)*.64],1,[1.571,0,0]))}if(n>3)t.add(cap('#6fbf5a',[0,y,0],[0,y+.45,0],.05),[1,-1].map(k=>ell('#a4dc62',[k*.2,y+.5,0],[.22,.06,.12],[0,0,k*.5])).reduce((a,m)=>(a.add(m),a),new T.Group()));else t.add(ell('#a4dc62',[0,y+.16,0],[.07,.12,.07]));if(n>6)t.add(ell(em('#ffd0e0',.4),[0,y+.72,0],[.22,.3,.22]),glow([0,y+.7,.1],2.2,'#ffe9a8',.7))}
 bake(t,y);
