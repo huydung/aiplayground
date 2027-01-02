@@ -55,8 +55,8 @@ const w=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),.3),new T.Vector
 // a small burst of colour at a point
 function sparks(o,C,n,up=0){const b=[];for(let j=0;j<n;j++){const p=ell(em(C[j%C.length],.5),[0,o.userData.ht+1.2,0],1);p.scale.setScalar(.001);p.userData.s=rr(.05,.12);p.castShadow=false;p.userData.v=[rr(-1.5,1.5),rr(.8,2.9)+up,rr(-1.5,1.5)];o.add(p);b.push(p)}return b}
 function puff(pt,C,n){const g=new T.Group();g.position.copy(pt);g.userData.ht=-1.2;V.s.add(g);fx.push({k:'puff',v:g,o:g,burst:sparks(g,C,n),t:performance.now(),y:pt.y,r:0,tmp:1})}
-// open ground and planted seeds answer too
-function stir(i){const o=tiles[i];if(!o)return;const seeds=night.cells[i].k=='seeds';play(o,'hop',sparks(o,seeds?['#ffcf4a','#fff3bd']:['#ff9db4','#fff8ea','#c9a4f0'],10),o)}
+// open ground and planted seeds answer with a few sparks; the land itself never moves
+function stir(i){const o=tiles[i];if(!o)return;const seeds=night.cells[i].k=='seeds';play(o,'still',sparks(o,seeds?['#ffcf4a','#fff3bd']:['#ff9db4','#fff8ea','#c9a4f0'],10),o)}
 function react(i){const o=tiles[i],s=night.cells[i];return o&&(s.k=='played'||s.k=='grown')?answer(o,s):''}
 function answer(o,s){const k0=s.key?kind(s.key):'deco';if(s.sad){play(o,'sad',[]);return'It hangs its head. A decision to learn from.'}const n=o.userData.n=(o.userData.n??-1)+1,A=SAY[k0],[k,t]=A[n%A.length];play(o,k,k=='magic'||(k0=='strong'&&k=='bloom')?sparks(o,k0=='myth'?['#ffe08a']:['#ff9dba','#fff8ea','#ffd0dd'],20,.2):[]);return'It '+t+'.'}
 function play(o,k,burst,v=o.userData.sp){fx=fx.filter(f=>{if(f.v==v){end(f);return false}return true});fx.push({v,o,burst,k,t:performance.now(),y:v.position.y,r:v.rotation.y})}
