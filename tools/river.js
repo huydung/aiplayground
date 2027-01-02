@@ -2,8 +2,9 @@
 //   changes.jsonl                         every change ever made, one JSON per line, only ever added to: the source of truth
 //   hands.csv sessions.csv tokens.csv players.csv   the same data as readable tables, rewritten after changes
 //   auth.json                             bcrypt hash of the password and the signing secret (never backed up)
-// Backup: POST /api/river/backup copies the files to a PRIVATE GitHub repo. A nightly GitHub Action calls it,
-// and it also runs when a session ends. Env: GITHUB_TOKEN, RIVER_BACKUP_REPO (owner/repo), RIVER_BACKUP_DIR (default river-isles).
+//   backup.json                           when the last backup worked, how much of changes.jsonl it holds, and the last failure
+// Backup: the files are copied to a PRIVATE GitHub repo when a session ends and after any change made outside a session.
+// A failed one is tried again when the app is opened, or with the button (POST /api/river/backup). Env: GITHUB_TOKEN, RIVER_BACKUP_REPO (owner/repo), RIVER_BACKUP_DIR (default river-isles).
 const express = require('express');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -15,7 +16,7 @@ const Rules = require('../projects/river-isles/rules.js');
 const router = express.Router();
 
 const ROOT = path.join(process.env.DATA_DIR || path.join(__dirname, '..', 'data'), 'river');
-const file = n => path.join(ROOT, n), AUTH = file('auth.json'), LOG = file('changes.jsonl');
+const file = n => path.join(ROOT, n), AUTH = file('auth.json'), LOG = file('changes.jsonl'), BACKUP = file('backup.json');
 const CSVS = ['hands.csv', 'sessions.csv', 'tokens.csv', 'players.csv'];
 fs.mkdirSync(ROOT, { recursive: true });
 const writeSafe = (f, text) => { fs.writeFileSync(f + '.tmp', text); fs.renameSync(f + '.tmp', f); };
@@ -85,7 +86,7 @@ router.post('/login', async (req, res) => {
 });
 
 /* ---------- reading and saving ---------- */
-router.get('/state', gate, (req, res) => res.json({ data, rev: seq }));
+router.get('/state', gate, (req, res) => { if (!fail || Date.now() - fail.at > 60e3) autoBackup(); res.json({ data, rev: seq, backup: backupStatus() }); });
 router.get('/file/:name', gate, (req, res) => {
   if (![...CSVS, 'changes.jsonl'].includes(req.params.name) || !fs.existsSync(file(req.params.name))) return res.status(404).json({ error: 'Not found' });
   res.download(path.resolve(file(req.params.name)));
@@ -99,24 +100,46 @@ router.post('/ops', gate, (req, res) => {
     return res.status(400).json({ error: 'Invalid changes' });
   const base = seq;
   record(ops.map(({ id, t, p }) => ({ id, t, p })));
-  res.json({ ok: true, base, rev: seq });
-  if (seq > base && ops.some(o => o.t === 'end')) backup().catch(e => console.error('river backup:', e.message));
+  if (seq > base) autoBackup(ops.some(o => o.t === 'end') ? 0 : 5000);
+  res.json({ ok: true, base, rev: seq, backup: backupStatus() });
 });
 // Copies past sessions from a Poker God account. Needs that account's token too. Poker God's own data is only read.
 router.post('/import', gate, (req, res, next) => { poker.initSchema(getDb('poker')); next(); }, poker.requireAuth, (req, res) => {
   const row = getDb('poker').prepare('SELECT data FROM user_data WHERE user_id = ?').get(req.user.id), d = row ? JSON.parse(row.data) : {};
   const before = (data.pt2_sessions || []).length;
   record([{ id: 'import-' + Date.now(), t: 'import', p: { sessions: Array.isArray(d.pt2_sessions) ? d.pt2_sessions : [], hands: Array.isArray(d.pt2_hands) ? d.pt2_hands : [] } }]);
+  autoBackup();
   res.json({ ok: true, sessions: data.pt2_sessions.length - before });
 });
 
 /* ---------- backup to GitHub ---------- */
 async function gh(method, url, body) {
-  const r = await fetch('https://api.github.com/repos/' + url, { method, signal: AbortSignal.timeout(20000), headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'hdi-river', 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+  const r = await fetch((process.env.GITHUB_API_URL || 'https://api.github.com') + '/repos/' + url, { method, signal: AbortSignal.timeout(20000), headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'hdi-river', 'content-type': 'application/json' }, body: body && JSON.stringify(body) }).catch(() => { throw new Error('GitHub did not answer'); });
   return { status: r.status, json: await r.json().catch(() => null) };
 }
-let running = null;
-const backup = () => running ||= doBackup().finally(() => { running = null; });
+// good: the last backup that worked, rev = how many changes it holds. fail: the last try, if it did not work
+let { good = null, fail = null } = (() => { try { return JSON.parse(fs.readFileSync(BACKUP, 'utf8')); } catch (_) { return {}; } })();
+let running = null, timer = null;
+const waiting = () => Math.max(0, seq - (good?.rev || 0));
+const backupStatus = () => ({ at: good?.at || null, waiting: waiting(), busy: !!(running || timer), error: fail?.error || null, failedAt: fail?.at || null });
+function backup() {
+  clearTimeout(timer); timer = null;
+  const rev = seq; // changes that arrive while it runs count as waiting
+  return running ||= doBackup()
+    .then(r => { good = { at: Date.now(), rev }; fail = null; return r; }, e => { console.error('river backup:', e.message); fail = { at: Date.now(), error: e.message }; throw e; })
+    .finally(() => { running = null; try { writeSafe(BACKUP, JSON.stringify({ good, fail })); } catch (e) { console.error('river: could not write backup.json:', e.message); } });
+}
+// During a session the hands wait for its end. One left open for 3 hours no longer counts as running.
+const playing = () => (data.pt2_hands || []).some(h => Date.now() - (h.ts || 0) < 3 * 3600e3);
+function autoBackup(delay = 0) {
+  if (!waiting() || playing()) return;
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    timer = null;
+    if (running) await running.catch(() => {});
+    if (waiting()) backup().catch(() => {});
+  }, delay);
+}
 async function doBackup() {
   const repo = process.env.RIVER_BACKUP_REPO, dir = process.env.RIVER_BACKUP_DIR || 'river-isles';
   if (!repo || !process.env.GITHUB_TOKEN) throw new Error('backup is not set up');
@@ -138,12 +161,9 @@ async function doBackup() {
   }
   return { files };
 }
-// Open to the nightly job without a password: it can only copy the files to the private repo set above
-let lastCall = 0;
-router.post('/backup', async (req, res) => {
-  if (Date.now() - lastCall < 20000) return res.status(429).json({ ok: false, error: 'Just did that. Try again in a moment.' });
-  lastCall = Date.now();
-  try { res.json({ ok: true, ...(await backup()) }); } catch (e) { console.error('river backup:', e.message); res.status(502).json({ ok: false, error: e.message }); }
+router.get('/backup', gate, (req, res) => res.json(backupStatus()));
+router.post('/backup', gate, async (req, res) => {
+  try { const r = await backup(); res.json({ ok: true, ...r, backup: backupStatus() }); } catch (e) { res.status(502).json({ ok: false, error: e.message, backup: backupStatus() }); }
 });
 
 module.exports = router;
