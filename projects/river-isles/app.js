@@ -1,6 +1,5 @@
 import * as Sync from './sync.js';
-import {makeView} from './view.js';
-import * as L from './land.js';import {nameOf} from './isle.js';
+import * as L from './seeds.js';import {nameOf} from './names.js';
 import {strength} from './strength.js';import {ALL} from './hands.js';import {MOODS,SEASONS} from './palette.js';
 const R=globalThis.Rules,$=q=>document.querySelector(q),ui=$('#ui'),box=$('#world');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -207,9 +206,9 @@ const madeBy=()=>{const ids=S.say?.ids;if(!ids?.length)return'';const all=S.scr=
 function boot(){const d=Sync.draft.get();if(d?.d){S.draft=withActs(d.d);S.street=d.street;S.from=d.from=='land'?'land':'more';S.scr='play'}}
 addEventListener('resize',()=>render());
 Sync.onChange(render);
-try{view=makeView(box,{onSpot,onItem,onOne:b=>{S.say={b};render()},onLand:id=>{S.sid=id;S.replay=null;S.say=null;S.scr='session';render()}})}catch(e){console.error(e);toast('No 3D on this device. Recording still works.')}
-// loaded apart: if the mini game fails to load or start, recording goes on without it
-if(view)import('./board.js').then(m=>{mini=m.makeBoard({change:render,best:()=>num(ri().mini?.best),over:r=>Sync.commit(['set',{patch:{mini:r}}])});render()}).catch(e=>console.error('mini game',e));
+// The land loads after the recorder, and the mini game after the land: a slow or failed load never stops recording.
+import('./view.js').then(({makeView})=>{view=makeView(box,{onSpot,onItem,onOne:b=>{S.say={b};render()},onLand:id=>{S.sid=id;S.replay=null;S.say=null;S.scr='session';render()}});window.game.view=view;render();view.ready.then(()=>{view.reload();render()});
+return import('./board.js').then(m=>{mini=m.makeBoard({change:render,best:()=>num(ri().mini?.best),over:r=>Sync.commit(['set',{patch:{mini:r}}])});render()}).catch(e=>console.error('mini game',e))}).catch(e=>{console.error(e);toast('No 3D on this device. Recording still works.')});
 Sync.start();if(Sync.signedIn())boot();render();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.game={S,view,Sync,D};

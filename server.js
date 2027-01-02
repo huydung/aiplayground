@@ -1,4 +1,5 @@
 const express = require('express');
+const compression = require('compression');
 const path = require('path');
 const fs = require('fs');
 const { getDb, mainDb } = require('./db');
@@ -10,7 +11,8 @@ const PROJECTS_CONFIG = path.join(__dirname, 'projects.json');
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'static')));
-app.use('/projects', express.static(PROJECTS_DIR));
+// 3D models are .bin, which compression leaves alone by default
+app.use('/projects', compression({ filter: (req, res) => req.path.endsWith('.bin') || compression.filter(req, res) }), express.static(PROJECTS_DIR));
 
 // Bootstrap main DB
 mainDb.exec(`
