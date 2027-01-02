@@ -8,8 +8,8 @@
   const isSeed = h => !isPlayed(h) || !(isBad(h) || h.playRating >= 4);
   // Dave's numbers: a stack is 200. Lose more than 300 = winter, 51 to 300 = autumn, within 50 = spring, more = summer
   const seasonOf = pnl => pnl < -300 ? 4 : pnl < -50 ? 3 : pnl <= 50 ? 1 : 2;
-  // one coin for every 50 won, one gravestone for every 100 lost
-  const piecesOf = pnl => Math.floor(pnl > 0 ? pnl / 50 : -pnl / 100);
+  // one coin for every 50 won, one dung pile for every 50 lost
+  const piecesOf = pnl => Math.floor(Math.abs(pnl) / 50);
   const list = v => Array.isArray(v) ? v : [];
 
   // Every change is safe to apply twice.

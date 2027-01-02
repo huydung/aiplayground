@@ -59,7 +59,7 @@ if(s.k=='seeds'){const n=s.sum;t.add(ell('#a9745a',[0,y,0],[.4,.13,.4]));for(let
 bake(t,y);
 if(s.k=='grown'||s.k=='played'){const sp=I.spirit(s.key),tall=s.key?sizeOf(s.key):1,fit=s.key?tall/sizeAt1(sp):.84,sad=s.sad,w=new T.Group(),v=new T.Group();w.position.y=ht+(lose?.12:.09);if(sad){I.wilt(sp);const pl=I.isPlant(s.key);sp.scale.y*=pl?.74:.9;sp.rotation.z=pl?.2:0;sp.position.y=pl?0:-.02}sp.scale.multiplyScalar(fit);v.add(sp);seed(i);v.rotation.y=rr(-.4,.5);w.add(v);t.add(w);t.userData.sp=v;t.userData.key=s.key;t.userData.sad=!!s.sad;sp.traverse(m=>{if(m.userData.joint)(t.userData.heads??=[]).push(m)});if(sad){(t.userData.heads||[]).forEach(h=>h.rotation.x=h.userData.rx=.5);noSnow(()=>t.add(bake(at(cloud([0,0,0],.3,'#a9a4cc',4),[.1,ht+tall+.65,.1],.3)),[-.2,.12,.4].map((x,j)=>{const m=ell(em('#a9c8f4',.6),[x,ht+tall+.25-j%2*.2,.15],[.03,.09,.03]);m.castShadow=false;return m}).reduce((g,m)=>(g.add(m),g),new T.Group())))}}
 t.userData.ht=ht;t.userData.i=i;return t}
-// ---- one coin for every 50 won, one little dung pile for every 100 lost
+// ---- one coin for every 50 won, one little dung pile for every 50 lost
 // a small swirl of dung, as quiet as a coin
 const dung=()=>[mesh(turn([[0,0],[.2,.01],[.235,.07],[.2,.13],[.15,.14],[.17,.19],[.14,.245],[.095,.255],[.11,.3],[.075,.345],[.03,.4],[0,.43]],9),'#8a5f48',[0,0,0],1,[0,.3,.05]),ell('#a87a5c',[-.1,.1,.17],[.05,.02,.03]),ell('#a87a5c',[.06,.22,.13],[.035,.015,.02])].reduce((a,m)=>(a.add(m),a),new T.Group());
 export function pieces(c,pnl,o={}){const g=new T.Group(),n=Math.min(72,globalThis.Rules.piecesOf(pnl)),P=[];for(const dx of[.42,-.42])CELLS.forEach((s,i)=>{if(!pond(c[i])&&!(c[i].k=='played'&&c[i].pot>120))P.push([(i*13+(dx>0?0:5))%36+(dx>0?0:40),i,dx])});P.sort((a,b)=>a[0]-b[0]);
