@@ -4,8 +4,8 @@ import {wildflower} from './plants.js';import {OWN,grows} from './spirits.js';
 export {world3} from './lib.js';export {WX} from './palette.js';export {M};export * as toys from './toys.js';
 const hash=k=>[...k].reduce((a,c)=>a*31+c.charCodeAt(0),7)%997;
 const raw=key=>{if(!key)return wildflower();seed(hash(key));return OWN[key][1]()};
-// a spirit after a badly played hand: colours fade, leaves brown, head down
-export function wilt(g){g.traverse(m=>{const a=m.geometry?.attributes;if(!a?.aLit)return;for(const[A,k]of[[a.aLit.array,[1.02,.84,.7]],[a.aShade.array,[.95,.78,.86]]])for(let i=0;i<A.length;i+=4){const l=A[i]*.35+A[i+1]*.5+A[i+2]*.15;if(l<75&&A===a.aLit.array)continue;for(let j=0;j<3;j++)A[i+j]=A[i+j]*.26+l*k[j]*.66}for(let i=3;i<a.aFx.array.length;i+=4){a.aFx.array[i]=1;a.aFx.array[i-1]*=.4}});return g}
+// a spirit after a badly played hand: all its colours turn gray, and land.js lets it hang its head
+export function wilt(g){g.traverse(m=>{if(m.isSprite)m.visible=false;const a=m.geometry?.attributes;if(!a?.aLit)return;for(const A of[a.aLit.array,a.aShade.array])for(let i=0;i<A.length;i+=4){const l=(A[i]*.35+A[i+1]*.5+A[i+2]*.15)*.86;A[i]=l;A[i+1]=l;A[i+2]=Math.min(255,l*1.04)}for(let i=3;i<a.aFx.array.length;i+=4){a.aFx.array[i]=1;a.aFx.array[i-1]*=.4;a.aFx.array[i-2]*=.3}});return g}
 export const spirit=key=>bake(G(raw(key)),0);
 export const nameOf=key=>key?OWN[key][0]:'Wildflower';
 export const isPlant=key=>!key||grows(key);
